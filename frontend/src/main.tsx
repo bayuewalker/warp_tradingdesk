@@ -1,32 +1,33 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { apiLabel, deskSocketUrl, loadDesk, loadSignal } from "./api";
-import { PriceChart } from "./Chart";
-import { AgentRoom } from "./Room";
+import { TradingFloor } from "./Floor";
 import type { Candle, Candidate, Desk, Signal } from "./types";
 import { token } from "./types";
 import "./styles.css";
 
 const ROLES = [
-  { id: "technical", label: "TECHNICAL", color: "#00a8ff" },
-  { id: "news", label: "NEWS", color: "#2ee8c0" },
-  { id: "bull", label: "BULL", color: "#00d4aa" },
-  { id: "bear", label: "BEAR", color: "#a855f7" },
-  { id: "research", label: "RESEARCH", color: "#7eb6ff" },
-  { id: "trader", label: "TRADER", color: "#00a8ff" },
-  { id: "risk", label: "RISK", color: "#c084fc" },
-  { id: "portfolio", label: "PORTFOLIO", color: "#00d4aa" },
+  { id: "technical", name: "TECHNICAL", title: "Technical analyst", badge: "Analyst", task: "Reads the indicator snapshot and recent candles, proposes structure and levels.", color: "#22d3ee", rx: 0.22, ry: 0.43 },
+  { id: "news", name: "NEWS", title: "News analyst", badge: "Analyst", task: "Summarises headlines and macro context for the symbol. On when news is available.", color: "#c084fc", rx: 0.83, ry: 0.86 },
+  { id: "bull", name: "BULL", title: "Bull researcher", badge: "Debate", task: "Argues the bull side of the analyst reports. One debate round.", color: "#34d399", rx: 0.5, ry: 0.43 },
+  { id: "bear", name: "BEAR", title: "Bear researcher", badge: "Debate", task: "Argues the bear side of the analyst reports. One debate round.", color: "#fb7185", rx: 0.78, ry: 0.42 },
+  { id: "research", name: "RESEARCH", title: "Research manager", badge: "Manager", task: "Resolves the debate into a plan.", color: "#60a5fa", rx: 0.22, ry: 0.67 },
+  { id: "trader", name: "TRADER", title: "Trader", badge: "Trader", task: "Produces direction, entry, stop, and targets as structured JSON.", color: "#fbbf24", rx: 0.5, ry: 0.67 },
+  { id: "risk", name: "RISK", title: "Risk debaters", badge: "Stances", task: "Challenges the trade from the aggressive, neutral, and conservative stances.", color: "#f472b6", rx: 0.16, ry: 0.86 },
+  { id: "portfolio", name: "PORTFOLIO", title: "Portfolio manager", badge: "Manager", task: "Final approve or reject, with the stance tally.", color: "#f59e0b", rx: 0.78, ry: 0.67 },
 ] as const;
 
-const PENDING_STATUSES = new Set(["PUBLISHED", "HELD", "PENDING_ENTRY"]);
-const OPEN_STATUSES = new Set(["OPEN", "TP1_HIT"]);
-const ENDED_STATUSES = new Set(["EXPIRED", "INVALIDATED"]);
+const PENDING = new Set(["PUBLISHED", "HELD", "PENDING_ENTRY"]);
+const OPEN = new Set(["OPEN", "TP1_HIT"]);
+const ENDED = new Set(["EXPIRED", "INVALIDATED"]);
 
 function App() {
   const [desk, setDesk] = useState<Desk | null>(null);
   const [error, setError] = useState("");
-  const [selected, setSelected] = useState("");
+  const [selectedSignal, setSelectedSignal] = useState("");
+  const [selectedRole, setSelectedRole] = useState("");
   const [candles, setCandles] = useState<Candle[]>([]);
+  const [rulesOpen, setRulesOpen] = useState(false);
 
   useEffect(() => {
     let stop = false;
@@ -59,8 +60,9 @@ function App() {
     };
   }, []);
 
+  const offline = desk === null;
   const signals = desk?.signals ?? [];
-  const current = signals.find((row) => row.short_id === selected) ?? signals.find((row) => row.symbol === "XAU/USD") ?? signals[0];
+  const current = signals.find((row) => row.short_id === selectedSignal) ?? signals.find((row) => row.symbol === "XAU/USD") ?? signals[0];
 
   useEffect(() => {
     if (!current) {
@@ -80,196 +82,269 @@ function App() {
     };
   }, [current?.short_id]);
 
-  const offline = desk === null;
-  const ticks = desk ? tickerRows(desk) : [];
-  const pending = signals.filter((row) => PENDING_STATUSES.has(row.status));
-  const open = signals.filter((row) => OPEN_STATUSES.has(row.status));
+  const pending = signals.filter((row) => PENDING.has(row.status));
+  const open = signals.filter((row) => OPEN.has(row.status));
   const closed = signals.filter((row) => row.status.startsWith("CLOSED"));
-  const ended = signals.filter((row) => ENDED_STATUSES.has(row.status));
-  const other = signals.filter((row) => !PENDING_STATUSES.has(row.status) && !OPEN_STATUSES.has(row.status) && !row.status.startsWith("CLOSED") && !ENDED_STATUSES.has(row.status));
+  const ended = signals.filter((row) => ENDED.has(row.status));
+  const role = ROLES.find((item) => item.id === selectedRole);
+  const report = current && role ? roleReport(current, role.id) : "";
+  const ticks = desk ? tickerRows(desk) : [];
+  const latestRun = desk?.agents[0];
 
   return (
-    <div className="shell">
-      <header className="topbar">
-        <div className="brand">WARP<em>DESK</em></div>
-        <span className="pill">read only</span>
-        <span className="pill quiet">{offline ? "unset" : apiLabel()}</span>
-        {desk?.paused ? <span className="pill held">held</span> : null}
+    <>
+      <header className="top">
+        <div className="bar">
+          <div className="brand">
+            <div className="mark" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <path d="M4 17l6-6 4 4 6-8" strokeLinecap="round" strokeLinejoin="round" />
+                <circle cx="20" cy="7" r="2" fill="currentColor" />
+              </svg>
+            </div>
+            <div>
+              <div style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
+                <h1>WARP TRADING DESK</h1>
+                <span className={offline ? "badge off" : desk?.paused ? "badge off" : "badge"}>
+                  <span className={offline || desk?.paused ? "dot" : "dot live"} />
+                  {offline ? "UNSET" : desk?.paused ? "HELD" : "FEED"}
+                </span>
+              </div>
+              <p className="sub">Read only{offline ? "" : ` · ${apiLabel()}`}</p>
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: "0.45rem", alignItems: "center" }}>
+            <Equity desk={desk} offline={offline} />
+            <button className="icon-btn" aria-label="Show live rules" onClick={() => setRulesOpen(true)}>
+              <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div className="strip">
+          <div className="bar">
+            <div style={{ display: "flex", gap: "0.45rem", alignItems: "center", flexWrap: "wrap" }}>
+              <span className={desk?.paused ? "engine held" : "engine"}><span className="dot" />{offline ? "ENGINE: UNSET" : desk?.paused ? "ENGINE: HELD" : "ENGINE: FEED"}</span>
+              <span className="readonly">READ ONLY</span>
+              <span className="quiet">{offline ? "NO FEED" : latestRun ? `${latestRun.mode} · ${latestRun.status}` : "NO RUN"}</span>
+            </div>
+            <div className="ticker">
+              {offline ? <p className="empty">No feed connected.</p> : null}
+              {!offline && ticks.length === 0 ? <p className="empty">No screened symbols yet.</p> : null}
+              {ticks.map((tick) => (
+                <button key={tick.key} className={current?.short_id === tick.key ? "tick active" : "tick"} onClick={() => tick.signalId && setSelectedSignal(tick.signalId)}>
+                  <b>{tick.symbol}</b>
+                  <span>{tick.text}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
       </header>
-      {error ? <p className="banner">{error}</p> : null}
-      <section className="ticker" aria-label="Screened symbols">
-        {offline ? <p className="empty">No feed connected.</p> : null}
-        {!offline && ticks.length === 0 ? <p className="empty">No screened symbols yet.</p> : null}
-        {ticks.map((tick) => (
-          <button
-            key={tick.key}
-            className={current?.short_id === tick.key ? "tick active" : "tick"}
-            onClick={() => tick.signalId && setSelected(tick.signalId)}
-          >
-            <strong>{tick.symbol}</strong>
-            <span>{tick.text}</span>
-          </button>
-        ))}
-      </section>
-      <section className="roles" aria-label="Agent status">
-        {ROLES.map((role) => {
-          const report = current ? roleReport(current, role.id) : "";
-          return (
-            <article className="role" key={role.id}>
-              <header>
-                <span>{role.label}</span>
-                <small>{offline ? "not connected" : report ? "report" : "no report"}</small>
-              </header>
-              <p>{offline ? "Waiting for the desk API." : report || "No report on the selected signal."}</p>
-            </article>
-          );
-        })}
-      </section>
-      {!offline && desk && desk.agents.length === 0 ? <p className="empty">No agent runs yet.</p> : null}
-      {!offline && desk && desk.agents.length > 0 ? (
-        <ul className="runs">
-          {desk.agents.map((run) => (
-            <li key={run.id}>
-              {run.id.slice(0, 8)} · {run.mode} · {run.status} · {run.model_path} · {run.tokens} tokens
-              {run.error ? ` · ${run.error}` : ""}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <AgentRoom
-        roles={ROLES.map((role) => ({
-          ...role,
-          reported: Boolean(current && roleReport(current, role.id)),
-        }))}
-        chart={
-          current && candles.length > 0 ? (
+      <main className="page">
+        {error ? <p className="empty">{error}</p> : null}
+        <section>
+          <div className="section-label"><span>Agent graph</span><span>Fundamentals and sentiment off</span></div>
+          <div className="agents">
+            {ROLES.map((item) => {
+              const text = current ? roleReport(current, item.id) : "";
+              return (
+                <button key={item.id} className={selectedRole === item.id ? "agent active" : "agent"} onClick={() => setSelectedRole(item.id)}>
+                  <header>
+                    <span style={{ display: "inline-flex", gap: "0.35rem", alignItems: "center" }}>
+                      <span className="dot" style={{ background: item.color }} />
+                      {item.title}
+                    </span>
+                    <span className="tag" style={{ color: item.color, borderColor: item.color }}>{item.badge}</span>
+                  </header>
+                  <div className="row"><span>{seatStatus(item.id, offline, current, text)}</span><span>{offline || !text ? "—" : "Report"}</span></div>
+                  <p>{item.task}</p>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+        <section className="floor">
+          <div className="floor-head">
+            <strong>VIRTUAL TRADING FLOOR // HQ-01</strong>
+            <span className={offline ? "empty" : "long"}>{offline ? "NO FEED" : `${open.length} OPEN`}</span>
+          </div>
+          <div className="floor-stage">
+            <TradingFloor
+              roles={ROLES.map((item) => ({ ...item, role: item.badge, reported: Boolean(current && roleReport(current, item.id)) }))}
+              candles={candles}
+              symbol={current ? `${current.symbol} ${current.timeframe}` : ""}
+              selectedId={selectedRole}
+              onSelect={setSelectedRole}
+            />
+            {role ? (
+              <div className="inspector">
+                <header>
+                  <strong style={{ color: role.color }}>{role.title} <span className="tag" style={{ color: role.color, borderColor: role.color }}>{role.badge}</span></strong>
+                  <button onClick={() => setSelectedRole("")} aria-label="Close">×</button>
+                </header>
+                <p className="task">{role.task}</p>
+                <p>{offline ? "Not connected." : report || "No report on the selected signal."}</p>
+              </div>
+            ) : null}
+          </div>
+          <div className="legend">TECHNICAL → NEWS → BULL → BEAR → RESEARCH → TRADER → RISK STANCES → PORTFOLIO</div>
+        </section>
+        <div className="split">
+          <section className="card">
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <div>
+                <div className="kicker">Paper outcomes</div>
+                <OutcomeFigure desk={desk} offline={offline} />
+              </div>
+              <div className="stats">
+                <div>MAX DD {drawdown(desk, offline)}</div>
+                <div>OPEN {offline ? "—" : String(open.length)}</div>
+              </div>
+            </div>
+            <div className="curve">{offline ? "No feed connected." : "No equity series on the desk API."}</div>
+          </section>
+          <Analysis signal={current} offline={offline} />
+        </div>
+        <section className="card">
+          <div className="floor-head" style={{ padding: 0, background: "transparent", border: 0 }}>
+            <h3 className="kicker" style={{ margin: 0 }}>Positions</h3>
+            <span className="badge">{offline ? "NO FEED" : `${open.length} OPEN`}</span>
+          </div>
+          {offline ? <p className="empty">No feed connected.</p> : (
             <>
-              <p className="monitor-label">{current.symbol} {current.timeframe}</p>
-              <PriceChart signal={current} candles={candles} />
+              <Group title="Pending" rows={pending} empty="No pending setups." selected={current?.short_id ?? ""} onPick={setSelectedSignal} />
+              <Group title="Open" rows={open} empty="No open positions." selected={current?.short_id ?? ""} onPick={setSelectedSignal} />
+              <Group title="Closed" rows={closed} empty="No closed outcomes." selected={current?.short_id ?? ""} onPick={setSelectedSignal} />
+              <Group title="Ended" rows={ended} empty="No expired or invalidated signals." selected={current?.short_id ?? ""} onPick={setSelectedSignal} />
             </>
-          ) : (
-            <p className="empty">{monitorEmpty(offline, current, candles.length)}</p>
-          )
-        }
-      />
-      <section className="panel">
-        <h2>Paper outcomes</h2>
-        {offline || !desk ? <p className="empty">No feed connected.</p> : <PaperOutcomes desk={desk} />}
-      </section>
-      <section className="panel">
-        <h2>AI analysis</h2>
-        {offline ? <p className="empty">No feed connected.</p> : <Analysis signal={current} />}
-      </section>
-      <section className="panel">
-        <h2>Rules</h2>
-        {offline || !desk ? <p className="empty">No feed connected.</p> : <Rules desk={desk} />}
-      </section>
-      <section className="panel">
-        <h2>Positions</h2>
-        {offline ? <p className="empty">No feed connected.</p> : (
-          <Positions pending={pending} open={open} closed={closed} ended={ended} other={other} onPick={setSelected} selected={current?.short_id ?? ""} />
-        )}
-      </section>
-      <p className="foot">Reference levels from the desk API. This page cannot place an order.</p>
+          )}
+        </section>
+        <section className="floor">
+          <div className="panel-head">
+            <span style={{ color: "#fbbf24" }}>DESK RULES · EVENT STREAM</span>
+            <button className="readonly" onClick={() => setRulesOpen(true)}>View rules</button>
+          </div>
+          <div className="terminal">
+            <div className="rules"><Rules desk={desk} offline={offline} /></div>
+            <div className="log">
+              <div className="section-label"><span>desk.log</span><span>{offline || !desk ? "no feed" : `${logLines(desk).length} events`}</span></div>
+              {offline || !desk ? <p className="empty">No feed connected.</p> : logLines(desk).length === 0 ? <p className="empty">No events on the desk API.</p> : (
+                <ul>{logLines(desk).map((line) => <li key={line.id}><span>{line.label}</span><span>{line.text}</span></li>)}</ul>
+              )}
+            </div>
+          </div>
+        </section>
+        <p className="foot">Reference levels from the desk API. This page cannot place an order.</p>
+      </main>
+      {rulesOpen ? (
+        <div className="modal" onClick={() => setRulesOpen(false)}>
+          <div className="sheet" onClick={(event) => event.stopPropagation()}>
+            <div className="section-label"><span>Rules from the desk API</span><button onClick={() => setRulesOpen(false)}>Close</button></div>
+            <Rules desk={desk} offline={offline} />
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function Equity({ desk, offline }: { desk: Desk | null; offline: boolean }) {
+  if (offline || !desk) return <div className="equity"><small>EQUITY</small><strong>No feed</strong></div>;
+  if (desk.performance.count === 0) return <div className="equity"><small>PAPER</small><strong>No closes</strong></div>;
+  return <div className="equity"><small>EXPECTANCY</small><strong>{desk.performance.expectancy.toFixed(2)}R</strong></div>;
+}
+
+function OutcomeFigure({ desk, offline }: { desk: Desk | null; offline: boolean }) {
+  if (offline || !desk) return <p className="figure">No feed</p>;
+  if (desk.performance.count === 0) return <p className="figure" style={{ fontSize: "1.1rem" }}>No closed outcomes</p>;
+  const wins = Math.round(desk.performance.win_rate * desk.performance.count);
+  return (
+    <>
+      <p className="figure">{desk.performance.expectancy.toFixed(2)}R</p>
+      <p className="muted">{wins} wins · {desk.performance.count - wins} losses · {(desk.performance.win_rate * 100).toFixed(1)}%</p>
+    </>
+  );
+}
+
+function drawdown(desk: Desk | null, offline: boolean): string {
+  if (offline || !desk || desk.performance.count === 0) return "—";
+  return `${desk.performance.max_drawdown.toFixed(2)}R`;
+}
+
+function Analysis({ signal, offline }: { signal: Signal | undefined; offline: boolean }) {
+  return (
+    <section className="card">
+      <div className="kicker" style={{ color: "#f472b6" }}>Analysis</div>
+      {offline ? <p className="empty">No feed connected.</p> : !signal ? <p className="empty">No setup analysed yet.</p> : (
+        <div className="setup">
+          <div style={{ display: "flex", justifyContent: "space-between" }}>
+            <strong>{signal.symbol} <span className={signal.direction === "LONG" ? "long" : "short"}>{signal.direction}</span></strong>
+            <span className="muted">{signal.created_at ? signal.created_at : signal.timeframe}</span>
+          </div>
+          <p>{signal.rationale.decision || signal.rationale.bull || "No written rationale on this signal."}</p>
+          <div className="levels">
+            <div><small>ENTRY</small><span>{formatPrice(signal.entry.price)}</span></div>
+            <div><small>STOP</small><span className="sl">{formatPrice(signal.stop_loss)}</span></div>
+            <div><small>TARGET</small><span className="tp">{signal.take_profit[0] ? formatPrice(signal.take_profit[0].price) : "—"}</span></div>
+          </div>
+        </div>
+      )}
+      <div className="metrics">
+        <div><small>PATH</small>{offline || !signal ? "—" : signal.agents.model_path}</div>
+        <div><small>CONFIDENCE</small>{offline || !signal ? "—" : signal.confidence}</div>
+        <div><small>R:R</small>{offline || !signal ? "—" : signal.risk_reward}</div>
+      </div>
+    </section>
+  );
+}
+
+function Group({ title, rows, empty, selected, onPick }: { title: string; rows: Signal[]; empty: string; selected: string; onPick: (id: string) => void }) {
+  return (
+    <div>
+      <h3 className="kicker">{title} · {rows.length}</h3>
+      {rows.length === 0 ? <p className="empty">{empty}</p> : rows.map((row) => (
+        <button key={row.short_id} className={row.short_id === selected ? "pos active" : "pos"} onClick={() => onPick(row.short_id)}>
+          <strong className={row.direction === "LONG" ? "long" : "short"}>{row.direction} {row.symbol}</strong>
+          <span>{row.timeframe} · {row.status} · {row.entry.type} {formatPrice(row.entry.price)}</span>
+          <span>Stop {formatPrice(row.stop_loss)} · {row.take_profit.map((target) => `${formatPrice(target.price)} (${target.r}R)`).join(" · ")}</span>
+        </button>
+      ))}
     </div>
   );
 }
 
-function PaperOutcomes({ desk }: { desk: Desk }) {
-  const stats = desk.performance;
-  const edge = stats.edge;
-  const minimum = edge.thresholds.min_closed;
-  return (
-    <>
-      {stats.count === 0 ? <p className="empty">No closed paper outcomes yet.</p> : (
-        <div className="stats">
-          <p>Closed {stats.count}</p>
-          <p>Win rate {(stats.win_rate * 100).toFixed(1)}%</p>
-          <p>Expectancy {stats.expectancy.toFixed(2)}R</p>
-          <p>Profit factor {stats.profit_factor.toFixed(2)}</p>
-          <p>Max drawdown {stats.max_drawdown.toFixed(2)}R</p>
-        </div>
-      )}
-      <p className="muted">Edge {edge.pass ? "pass" : "not passed"} · closed {edge.closed}{typeof minimum === "number" ? ` / ${minimum}` : ""}</p>
-      {edge.reasons.length > 0 ? <p className="muted">{edge.reasons.join(", ")}</p> : null}
-    </>
-  );
-}
-
-function Analysis({ signal }: { signal: Signal | undefined }) {
-  if (!signal) return <p className="empty">No setup analysed yet.</p>;
-  const notes = Object.entries(signal.rationale).filter(([, value]) => value.trim());
-  return (
-    <>
-      <p className="muted">{signal.symbol} {signal.timeframe} · {signal.direction} · confidence {signal.confidence} · prefilter {signal.prefilter.score.toFixed(1)} · {signal.agents.model_path}</p>
-      {notes.length === 0 ? <p className="empty">No setup analysed yet.</p> : notes.map(([key, value]) => (
-        <p key={key}><strong>{key}.</strong> {value}</p>
-      ))}
-    </>
-  );
-}
-
-function Rules({ desk }: { desk: Desk }) {
-  const edge = desk.performance.edge;
-  const rows = Object.entries(edge.thresholds);
+function Rules({ desk, offline }: { desk: Desk | null; offline: boolean }) {
+  if (offline || !desk) return <p className="empty">No feed connected.</p>;
+  const rows = Object.entries(desk.performance.edge.thresholds);
   if (rows.length === 0) return <p className="empty">No rule thresholds on this desk.</p>;
   return (
-    <ul className="rules">
-      {rows.map(([key, value]) => (
-        <li key={key}><span>{key}</span><span>{value}</span></li>
-      ))}
+    <ul>
+      {rows.map(([key, value]) => <li key={key}><span>{key}</span><span>{value}</span></li>)}
     </ul>
   );
 }
 
-function Positions({ pending, open, closed, ended, other, onPick, selected }: {
-  pending: Signal[];
-  open: Signal[];
-  closed: Signal[];
-  ended: Signal[];
-  other: Signal[];
-  onPick: (id: string) => void;
-  selected: string;
-}) {
-  if (pending.length + open.length + closed.length + ended.length + other.length === 0) {
-    return <p className="empty">No published signals yet.</p>;
-  }
-  const groups = [
-    ["Pending", pending, "No pending setups."],
-    ["Open", open, "No open positions."],
-    ["Closed", closed, "No closed outcomes."],
-    ["Ended", ended, "No expired or invalidated signals."],
-    ...(other.length > 0 ? [["Other", other, ""] as [string, Signal[], string]] : []),
-  ] as [string, Signal[], string][];
-  return (
-    <>
-      {groups.map(([title, rows, empty]) => (
-        <div key={title}>
-          <h3>{title} · {rows.length}</h3>
-          {rows.length === 0 ? <p className="empty">{empty}</p> : rows.map((row) => (
-            <PositionRow key={row.short_id} row={row} active={row.short_id === selected} onPick={onPick} />
-          ))}
-        </div>
-      ))}
-    </>
-  );
+function logLines(desk: Desk): { id: string; label: string; text: string }[] {
+  const runs = desk.agents.map((run) => ({
+    id: run.id,
+    label: run.mode,
+    text: `${run.status} · ${run.model_path} · ${run.tokens} tokens${run.error ? ` · ${run.error}` : ""}`,
+  }));
+  const signals = desk.signals.map((row) => ({
+    id: row.short_id,
+    label: row.symbol,
+    text: `${row.direction} · ${row.status}`,
+  }));
+  return [...runs, ...signals];
 }
 
-function PositionRow({ row, active, onPick }: { row: Signal; active: boolean; onPick: (id: string) => void }) {
-  return (
-    <button className={active ? "position active" : "position"} onClick={() => onPick(row.short_id)}>
-      <strong className={row.direction === "LONG" ? "long" : "short"}>{row.direction} {row.symbol}</strong>
-      <span>{row.timeframe} · {row.status} · {row.entry.type} {formatPrice(row.entry.price)}</span>
-      <span>Stop {formatPrice(row.stop_loss)} · {row.take_profit.map((target) => `${formatPrice(target.price)} (${target.r}R)`).join(" · ")}</span>
-    </button>
-  );
-}
-
-function monitorEmpty(offline: boolean, signal: Signal | undefined, candleCount: number): string {
-  if (offline) return "No feed connected.";
-  if (!signal) return "No published signal.";
-  if (candleCount === 0) return `No candles for ${signal.symbol} ${signal.timeframe}.`;
-  return "";
+function seatStatus(role: string, offline: boolean, signal: Signal | undefined, report: string): string {
+  if (offline) return "OFFLINE";
+  if (role === "news" && signal?.flags.news_status === "unavailable" && !report) return "NO NEWS";
+  return report ? "REPORT" : "IDLE";
 }
 
 function tickerRows(desk: Desk): { key: string; signalId: string; symbol: string; text: string }[] {
@@ -280,20 +355,17 @@ function tickerRows(desk: Desk): { key: string; signalId: string; symbol: string
     text: `${row.direction} ${formatPrice(row.reference_price)}`,
   }));
   const seen = new Set(desk.signals.map((row) => row.symbol));
-  const fromScreen = desk.screener.candidates
-    .filter((row) => !seen.has(row.symbol))
-    .map((row) => ({
-      key: `screen-${row.symbol}`,
-      signalId: "",
-      symbol: row.symbol,
-      text: candidateText(row),
-    }));
+  const fromScreen = desk.screener.candidates.filter((row) => !seen.has(row.symbol)).map((row) => ({
+    key: `screen-${row.symbol}`,
+    signalId: "",
+    symbol: row.symbol,
+    text: candidateText(row),
+  }));
   return [...fromSignals, ...fromScreen];
 }
 
 function candidateText(row: Candidate): string {
-  const parts = [row.direction, `score ${row.score.toFixed(1)}`].filter((part): part is string => Boolean(part));
-  return parts.join(" · ");
+  return [row.direction, `score ${row.score.toFixed(1)}`].filter((part): part is string => Boolean(part)).join(" · ");
 }
 
 function roleReport(signal: Signal, role: string): string {
@@ -305,9 +377,7 @@ function roleReport(signal: Signal, role: string): string {
   if (role === "research") return text.research?.trim() ?? "";
   if (role === "trader") return text.decision?.trim() ?? "";
   if (role === "portfolio") return text.risk?.trim() ?? "";
-  if (role === "risk") {
-    return Object.entries(signal.agents.risk_votes).map(([name, vote]) => `${name} ${vote}`).join(" · ");
-  }
+  if (role === "risk") return Object.entries(signal.agents.risk_votes).map(([name, vote]) => `${name} ${vote}`).join(" · ");
   return "";
 }
 
