@@ -1,0 +1,34 @@
+from __future__ import annotations
+
+from typing import Protocol
+
+from tradedesk.store import Repository
+
+
+class Sender(Protocol):
+    def send(self, chat_id: str, text: str) -> str: ...
+
+
+class RecordingSender:
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, str]] = []
+
+    def send(self, chat_id: str, text: str) -> str:
+        self.sent.append((chat_id, text))
+        return str(len(self.sent))
+
+
+def deliver(repo: Repository, sender: Sender, max_attempts: int = 5) -> int:
+    """Send pending outbox rows. A crash after send and before the mark retries at most once more."""
+    delivered = 0
+    for row in repo.pending_notifications():
+        text = str(row.payload.get("text", ""))
+        try:
+            message_id = sender.send(row.chat_id, text)
+        except Exception as exc:  # noqa: BLE001 - the outbox must record every transport failure
+            status = "failed" if row.attempts + 1 >= max_attempts else "pending"
+            repo.mark_notification(row, status, str(exc))
+            continue
+        repo.mark_notification(row, "sent", message_id=message_id)
+        delivered += 1
+    return delivered

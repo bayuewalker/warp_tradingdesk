@@ -1,0 +1,36 @@
+app = "tradedesk-prod"
+primary_region = "sin"
+
+[build]
+dockerfile = "Dockerfile"
+
+[deploy]
+release_command = "alembic upgrade head"
+
+[processes]
+api = "uvicorn tradedesk.api.main:app --host 0.0.0.0 --port 8080"
+worker = "arq tradedesk.jobs.worker.WorkerSettings"
+scheduler = "arq tradedesk.jobs.scheduler.SchedulerSettings"
+bot = "python -m tradedesk.bot.main"
+
+[http_service]
+processes = ["api"]
+internal_port = 8080
+force_https = true
+auto_stop_machines = "off"
+min_machines_running = 1
+
+[[http_service.checks]]
+path = "/healthz"
+interval = "15s"
+timeout = "3s"
+
+[[vm]]
+processes = ["api", "scheduler", "bot"]
+size = "shared-cpu-1x"
+memory = "512mb"
+
+[[vm]]
+processes = ["worker"]
+size = "shared-cpu-2x"
+memory = "1gb"

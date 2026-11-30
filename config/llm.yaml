@@ -1,0 +1,37 @@
+version: llm-1.0
+# Model ids are pinned and UNVERIFIED. Confirm against /v1/models before soak.
+# Do not use a floating "latest" alias.
+verified: false
+primary:
+  provider: nvidia
+  base_url: https://integrate.api.nvidia.com/v1
+  rpm: 35
+fallback:
+  provider: openrouter
+  base_url: https://openrouter.ai/api/v1
+  rpm: 60
+models:
+  analyst:
+    nvidia: meta/llama-3.3-70b-instruct
+    openrouter: meta-llama/llama-3.3-70b-instruct
+  debater:
+    nvidia: meta/llama-3.3-70b-instruct
+    openrouter: meta-llama/llama-3.3-70b-instruct
+  trader:
+    nvidia: meta/llama-3.3-70b-instruct
+    openrouter: meta-llama/llama-3.3-70b-instruct
+  risk:
+    nvidia: meta/llama-3.3-70b-instruct
+    openrouter: meta-llama/llama-3.3-70b-instruct
+  portfolio:
+    nvidia: meta/llama-3.3-70b-instruct
+    openrouter: meta-llama/llama-3.3-70b-instruct
+call_timeout_seconds: 60
+max_retries: 2
+circuit_failures: 3
+circuit_open_seconds: 300
+run_timeout_seconds: 180
+max_tokens_per_run: 60000
+cycle_token_budget: 400000
+daily_token_budget: 2000000
+mode: full
