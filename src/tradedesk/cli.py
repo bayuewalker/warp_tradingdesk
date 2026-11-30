@@ -27,6 +27,7 @@ def main() -> None:
     backfill.add_argument("--symbol", required=True)
     backfill.add_argument("--timeframe", default="1H")
     backfill.add_argument("--since", required=True)
+    sub.add_parser("verify-llm")
     args = parser.parse_args()
     settings = Settings()
     if args.command == "serve":
@@ -38,6 +39,8 @@ def main() -> None:
     if args.command == "backfill":
         print(f"backfill {args.symbol} {args.timeframe} since {args.since} requires provider keys and is not run from tests.")
         return
+    if args.command == "verify-llm":
+        raise SystemExit(_verify_llm())
     engine, factory = init_database(settings.database_url)
     del engine
     session = factory()
@@ -63,6 +66,32 @@ def main() -> None:
     else:
         repo.commit()
         print("dry run stored candidates only")
+
+
+def _verify_llm() -> int:
+    from tradedesk.llm.router import _model
+    from tradedesk.llm.spike import probe_provider
+
+    settings = Settings()
+    bundle = Bundle()
+    checks = (
+        ("nvidia", settings.nvidia_api_key, "primary"),
+        ("openrouter", settings.openrouter_api_key, "fallback"),
+    )
+    failed = False
+    for provider, key, slot in checks:
+        raw = bundle.llm.get(slot, {})
+        base_url = str(raw.get("base_url", "")) if isinstance(raw, dict) else ""
+        model = _model(bundle.llm, "trader", provider)
+        if not key:
+            print(f"{provider} skipped no_key")
+            continue
+        result = probe_provider(base_url, key, model, provider)
+        tokens = f"{result['prompt_tokens']}/{result['completion_tokens']}"
+        print(f"{provider} {result['model']} {result['reason']} tokens {tokens}")
+        if not result["ok"]:
+            failed = True
+    return 1 if failed else 0
 
 
 def _book(bundle: Bundle, timeframe: str, moment: datetime) -> dict[tuple[str, str], list]:

@@ -1,7 +1,19 @@
 version: llm-1.0
-# Model ids are pinned and UNVERIFIED. Confirm against /v1/models before soak.
-# Do not use a floating "latest" alias.
-verified: false
+# Model ids are pinned. Do not use a floating "latest" alias.
+# OpenRouter was checked on 2026-11-30: the pinned id is in /v1/models and
+# returned trader JSON. Probes that day used 291 prompt tokens and 133 completion tokens.
+# NVIDIA stays unverified until NVIDIA_API_KEY is set.
+verified:
+  nvidia: false
+  openrouter: true
+spike:
+  provider: openrouter
+  model: meta-llama/llama-3.3-70b-instruct
+  json_mode: true
+  checked_on: "2026-11-30"
+  catalog_models: 436
+  prompt_tokens: 291
+  completion_tokens: 133
 primary:
   provider: nvidia
   base_url: https://integrate.api.nvidia.com/v1

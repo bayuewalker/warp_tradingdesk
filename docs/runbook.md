@@ -10,6 +10,10 @@ Operators only. No step in this document places an order.
 4. Lower the cycle's top N or switch `AGENT_MODE=lite` if the token budget is the constraint. Lite mode is the technical analyst, the trader, and one risk judge.
 5. NVIDIA's free tier is not a production contract. Decide on a paid primary before any phase that can send an order.
 
+## Model pin
+
+`tradedesk verify-llm` checks each provider that has a key. It prints the pinned model id, the result, and the token counts. It does not print the key. NVIDIA is reported as `skipped no_key` until `NVIDIA_API_KEY` is set. OpenRouter's pinned id passed this check on 2026-11-30.
+
 ## Kill switch
 
 Telegram `/pause`, or `POST /admin/pause` with the admin bearer token. Cycles keep running. New signals are stored as `HELD` and are not sent. `/resume` or `POST /admin/resume` allows publication again. Confirm with `/status` that `paused` flipped before the next bar close.

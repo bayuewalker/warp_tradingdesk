@@ -123,7 +123,6 @@ class LLMRouter:
                 continue
             if not self.keys.get(name):
                 errors.append(f"{name}:no_key")
-                self.breakers[name].failure(now)
                 continue
             if not self.limiters[name].allow(now):
                 errors.append(f"{name}:rate_limit")

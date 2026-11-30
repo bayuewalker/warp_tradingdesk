@@ -14,4 +14,4 @@ Both APIs speak the OpenAI chat format, so one client covers both. The free NVID
 
 ## Consequences
 
-Client limit is 35 requests per minute for NVIDIA. Three consecutive failures open a five-minute circuit. Any fallback call tags the signal `model_path=fallback` and costs 3 confidence points. Model ids stay pinned. The ids in config are not yet confirmed against a live `/v1/models` list; that spike is still required before soak. NVIDIA's free tier is for the soak only. A paid path has to be chosen before any real-money phase.
+Client limit is 35 requests per minute for NVIDIA. Three consecutive failures open a five-minute circuit. A provider with no key is skipped and does not count as a failure. Any call that actually fails over tags the signal `model_path=fallback` and costs 3 confidence points. Model ids stay pinned. OpenRouter's pinned id passed a JSON-mode spike on 2026-11-30. NVIDIA's id is still unconfirmed. NVIDIA's free tier is for the soak only. A paid path has to be chosen before any real-money phase.
