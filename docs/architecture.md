@@ -27,7 +27,9 @@ The validator is deterministic and does not call a model. `NullExecutor` is the 
 
 ## Data shown on the desk
 
-The desk reads `GET /api/desk`. Agent labels come from the latest run's steps. Performance numbers come from `outcomes` joined to `signals`. Unrealised R is computed only for an open paper fill when a stored candle close exists. There is no cash balance and no invented equity.
+The desk reads `GET /api/desk`. Agent labels come from the latest run's steps, ordered by start time. Performance numbers come from `outcomes` joined to `signals`. A realised point is dated from the close event, not from signal creation. Unrealised R is computed only for an open paper fill when a stored candle close exists, and a `TP1_HIT` mark uses the remaining share. There is no cash balance and no invented equity.
+
+`/readyz` checks the database. When a worker is required, it also requires a heartbeat newer than `WORKER_STALE_SECONDS` and a status other than `stopped` or `error`. Local mode reports the worker as not required. The Telegram outbox stores a claim lease. An expired lease returns to pending. Telegram cannot deduplicate that retry, so recovery is at-least-once. A row that already has a sent message id is not sent again.
 
 ## Providers
 

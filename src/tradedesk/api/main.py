@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import re
 from collections.abc import Iterator
+from datetime import UTC, datetime
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,6 +20,25 @@ from tradedesk.store import Repository, init_database
 
 log = get_logger("api")
 _SHORT_ID = re.compile(r"^[A-Za-z0-9]{8}$")
+
+
+def _worker_gate(settings: Settings, heartbeat: str, status: str) -> tuple[bool, str]:
+    if not settings.expects_worker():
+        return True, "not_required"
+    if status in {"stopped", "error"}:
+        return False, status
+    if not heartbeat:
+        return False, "missing"
+    try:
+        seen = datetime.fromisoformat(heartbeat)
+    except ValueError:
+        return False, "invalid"
+    if seen.tzinfo is None:
+        seen = seen.replace(tzinfo=UTC)
+    age = (datetime.now(UTC) - seen).total_seconds()
+    if age > settings.worker_stale_seconds:
+        return False, "stale"
+    return True, "ok"
 
 
 def create_app(settings: Settings | None = None, factory: sessionmaker[Session] | None = None) -> FastAPI:
@@ -39,7 +59,7 @@ def create_app(settings: Settings | None = None, factory: sessionmaker[Session] 
     @app.exception_handler(Exception)
     async def unhandled(request: Request, exc: Exception) -> JSONResponse:
         if isinstance(exc, HTTPException):
-            detail = exc.detail if isinstance(exc.detail, str) else "error"
+            detail = exc.detail if isinstance(exc.detail, str | dict) else "error"
             return JSONResponse(status_code=exc.status_code, content={"detail": detail})
         log.error("request_failed", path=request.url.path, error_type=type(exc).__name__)
         return JSONResponse(status_code=500, content={"detail": "internal error"})
@@ -61,7 +81,7 @@ def create_app(settings: Settings | None = None, factory: sessionmaker[Session] 
         return {"status": "ok"}
 
     @app.get("/readyz")
-    def readyz(session: Session = Depends(sessions)) -> dict[str, str | None]:
+    def readyz(session: Session = Depends(sessions)) -> dict[str, object]:
         try:
             session.execute(text("SELECT 1"))
         except Exception as exc:  # noqa: BLE001 - readiness must report a down database
@@ -70,12 +90,17 @@ def create_app(settings: Settings | None = None, factory: sessionmaker[Session] 
         repo = Repository(session)
         heartbeat = repo.state("worker_heartbeat", "")
         worker_status = repo.state("worker_status", "")
-        return {
-            "status": "ready",
+        fresh, worker = _worker_gate(settings, heartbeat, worker_status)
+        body: dict[str, object] = {
+            "status": "ready" if fresh else "unavailable",
             "database": "ok",
+            "worker": worker,
             "worker_heartbeat": heartbeat or None,
             "worker_status": worker_status or None,
         }
+        if not fresh:
+            raise HTTPException(status_code=503, detail=body)
+        return body
 
     @app.get("/api/desk")
     def desk(session: Session = Depends(sessions)) -> dict[str, object]:

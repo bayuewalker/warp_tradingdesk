@@ -213,6 +213,7 @@ def test_public_reads_stay_open_and_private_routes_stay_closed() -> None:
     ready = client.get("/readyz")
     assert ready.status_code == 200
     assert ready.json()["database"] == "ok"
+    assert ready.json()["worker"] == "not_required"
     origins = Settings(app_env="production", desk_origin="http://127.0.0.1:5173", database_url="sqlite:///:memory:").allowed_origins()
     assert "http://127.0.0.1:5173" not in origins
     assert "https://bayuewalker.github.io" in origins
@@ -292,6 +293,85 @@ def test_equity_curve_follows_close_time_and_runs_are_newest_first() -> None:
     repo.add_agent_run("c1", "full", "ok", early, 1, 0, 0, "primary", {"steps": [{"agent": "VANTAGE", "status": "completed"}]}, None)
     newest = repo.add_agent_run("c2", "full", "ok", later, 1, 0, 0, "primary", {"steps": [{"agent": "AEGIS", "status": "failed"}]}, None)
     assert repo.runs()[0].id == newest.id
+
+
+def test_required_worker_must_have_a_fresh_heartbeat() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from tradedesk.api.main import create_app
+
+    _engine, factory = init_database("sqlite:///:memory:")
+    settings = Settings(
+        app_env="production",
+        worker_required=True,
+        worker_stale_seconds=60,
+        admin_api_token="test-token",
+        database_url="sqlite:///:memory:",
+    )
+    client = TestClient(create_app(settings, factory))
+    missing = client.get("/readyz")
+    assert missing.status_code == 503
+    assert missing.json()["detail"]["worker"] == "missing"
+    repo = Repository(factory())
+    now = datetime.now(UTC)
+    repo.set_state("worker_heartbeat", (now - timedelta(seconds=120)).isoformat(), "worker", now)
+    repo.set_state("worker_status", "idle", "worker", now)
+    repo.commit()
+    stale = client.get("/readyz")
+    assert stale.status_code == 503
+    assert stale.json()["detail"]["worker"] == "stale"
+    repo.set_state("worker_heartbeat", now.isoformat(), "worker", now)
+    repo.set_state("worker_status", "stopped", "worker", now)
+    repo.commit()
+    stopped = client.get("/readyz")
+    assert stopped.status_code == 503
+    assert stopped.json()["detail"]["worker"] == "stopped"
+    repo.set_state("worker_status", "idle", "worker", now)
+    repo.commit()
+    fresh = client.get("/readyz")
+    assert fresh.status_code == 200
+    assert fresh.json()["worker"] == "ok"
+
+
+def test_expired_telegram_claim_can_be_sent_again() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from tradedesk.core.models import NotificationRow
+    from tradedesk.core.schemas import new_id
+
+    _engine, factory = init_database("sqlite:///:memory:")
+    repo = Repository(factory())
+    row = NotificationRow(
+        id=new_id(),
+        signal_id="signal",
+        chat_id="chat",
+        kind="signal",
+        payload={"text": "not an order"},
+        status="pending",
+        attempts=0,
+    )
+    repo.session.add(row)
+    repo.session.flush()
+    assert repo.claim_notification(row, datetime.now(UTC), lease_seconds=120)
+    assert repo.recover_expired_claims(datetime.now(UTC)) == 0
+    assert row.status == "sending"
+    assert repo.recover_expired_claims(datetime.now(UTC) + timedelta(seconds=121)) == 1
+    assert row.status == "pending"
+
+    class Once:
+        def __init__(self) -> None:
+            self.sent = 0
+
+        def send(self, chat_id: str, text: str) -> str:
+            del chat_id, text
+            self.sent += 1
+            return "m1"
+
+    sender = Once()
+    assert deliver(repo, sender) == 1
+    assert deliver(repo, sender) == 0
+    assert sender.sent == 1
+    assert row.sent_message_id == "m1"
 
 
 def test_provider_failure_is_recorded_on_each_specialist() -> None:

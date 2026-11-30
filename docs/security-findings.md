@@ -23,13 +23,13 @@ Telegram commands are ignored unless the user id is on `TELEGRAM_ALLOWED_USER_ID
 - Executor adapters still return disabled and do not construct an HTTP client.
 - CORS in production drops localhost origins. Methods are GET, POST, and OPTIONS. Credentials are not allowed.
 - Logs redact fields named like tokens or API keys.
-- Outbox claims a row before send. A failed send returns the row to pending. A second successful pass does not send a new copy of a row already marked sent.
+- Outbox claims a row before send and stores a lease plus the notification id. A failed send returns the row to pending. An expired `sending` lease is reclaimed. Telegram cannot deduplicate that retry, so delivery after recovery is at-least-once. A row that already has a sent message id is not sent again.
 - Model output is schema-checked. Sentinel cannot write risk policy. Aegis approval still passes through `validate`.
 
 ## Residual risk
 
 - Public desk payloads include rationale text, prices, and agent summaries. That is the product boundary for the Pages site. Do not put prompts, keys, or raw provider bodies on those payloads.
 - The admin token is long-lived. It is no longer accepted in the socket URL, but it is still a bearer secret. Rotate it in the host secret store.
-- A crash after Telegram accepts a message and before the sent mark leaves the row in `sending`. It is not retried, which avoids a duplicate and can drop that one message.
-- `/readyz` is unauthenticated. It exposes only status, a heartbeat timestamp, and the worker state word.
+- A crash after Telegram accepts a message and before the sent mark can be delivered again once the claim lease expires. That is at-least-once, not exactly-once.
+- `/readyz` is unauthenticated. It exposes database status, a heartbeat timestamp, and the worker state word. Production requires a fresh heartbeat. Local mode reports the worker as not required.
 - NVIDIA model ids are pinned but not re-verified in this pass. A live smoke test still needs the primary key outside this repo.

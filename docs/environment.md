@@ -25,6 +25,8 @@ Set these in the process environment or the host secret store. Do not commit val
 | `MT5_EXECUTION_ENABLED` | Must stay `false`. |
 | `THREECOMMAS_EXECUTION_ENABLED` | Must stay `false`. |
 | `PAPER_TRADING_ENABLED` | Must stay `true`. |
+| `WORKER_REQUIRED` | When unset, production expects a worker and other environments do not. `true` makes `/readyz` fail if the heartbeat is missing, stale, stopped, or in error. |
+| `WORKER_STALE_SECONDS` | Heartbeat age that fails readiness when a worker is required. Default is 7200. |
 | `VITE_API_BASE` | Absolute http(s) origin baked into a desk build. Leave empty until an API is reachable. |
 | `VITE_API_TOKEN` | Optional local admin token for the desk dev server. Production Pages builds must not embed it. |
 

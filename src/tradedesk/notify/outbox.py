@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Protocol
 
 from tradedesk.store import Repository
@@ -19,7 +20,13 @@ class RecordingSender:
 
 
 def deliver(repo: Repository, sender: Sender, max_attempts: int = 5) -> int:
-    """Send pending outbox rows. A claim is committed before the send so a second process cannot take the same row."""
+    """Send pending outbox rows. A claim is committed before the send so a second process cannot take the same row.
+
+    An expired claim returns to pending. Telegram does not provide an idempotency key, so that recovery is at-least-once.
+    A row that already has a sent message id is not sent again.
+    """
+    repo.recover_expired_claims(datetime.now(UTC))
+    repo.commit()
     delivered = 0
     for row in list(repo.pending_notifications()):
         if row.sent_message_id:

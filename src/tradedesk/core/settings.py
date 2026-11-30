@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     mt5_execution_enabled: bool = False
     threecommas_execution_enabled: bool = False
     paper_trading_enabled: bool = True
+    worker_required: bool | None = None
+    worker_stale_seconds: int = 7200
     sentry_dsn: str = ""
     desk_origin: str = "http://127.0.0.1:5173"
     desk_origins: str = ""
@@ -60,6 +62,11 @@ class Settings(BaseSettings):
                 continue
             found.append(origin)
         return found
+
+    def expects_worker(self) -> bool:
+        if self.worker_required is None:
+            return self.app_env == "production"
+        return self.worker_required
 
     def token(self) -> str:
         if self.admin_api_token:
