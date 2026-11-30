@@ -158,7 +158,7 @@ function App() {
                     </span>
                   </header>
                   <div className="row">
-                    <span>{seatStatus(item.id, offline, text, latestRun)}</span>
+                    <span>{seatStatus(item.id, offline, text, latestRun, current)}</span>
                     <span className="tag" style={{ color: item.color, borderColor: item.color }}>{item.badge}</span>
                   </div>
                   <p>{item.task}</p>
@@ -347,9 +347,10 @@ function commanderReport(run: Desk["agents"][number] | undefined): string {
   return [run.mode, run.status, run.model_path, `${run.tokens} tokens`, run.error].filter((part) => part !== null && part !== "").join(" · ");
 }
 
-function seatStatus(role: string, offline: boolean, report: string, run: Desk["agents"][number] | undefined): string {
+function seatStatus(role: string, offline: boolean, report: string, run: Desk["agents"][number] | undefined, signal: Signal | undefined): string {
   if (offline) return "OFFLINE";
   if (role === "commander" && run?.status) return run.status.toUpperCase();
+  if (role === "oracle" && signal?.flags.news_status === "unavailable" && !report) return "NO NEWS";
   return report ? "REPORT" : "IDLE";
 }
 
