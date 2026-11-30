@@ -61,6 +61,17 @@ npm run dev
 
 The dev server proxies `/api`, `/admin`, `/healthz`, and `/ws` to port 8080.
 
+## Temporary desk site
+
+The read-only desk is a static build at <https://bayuewalker.github.io/warp_tradingdesk/>. That address is this repository's project site. Pages publishes the `gh-pages` branch, which contains only the frontend build. The Python tree on `main` is not the site.
+
+Set `VITE_API_BASE` to an absolute `http` or `https` API origin when building. Leave it empty until an API is reachable. The desk does not assume a Fly hostname, and the Pages build does not embed `VITE_API_TOKEN`. Local `npm run dev` still uses the proxy when `VITE_API_BASE` is empty. `.github/workflows/pages.yml` builds the same site for a manual Actions deploy. It is not the live source while Actions billing is locked.
+
+```bash
+cd frontend
+PAGES_BASE=/warp_tradingdesk/ npm run build
+```
+
 ## Tests
 
 ```bash

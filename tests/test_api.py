@@ -20,6 +20,12 @@ def _client() -> tuple[TestClient, Repository]:
     return TestClient(app), Repository(session)
 
 
+def test_project_pages_origin_is_allowed() -> None:
+    client, _repo = _client()
+    response = client.get("/healthz", headers={"Origin": "https://bayuewalker.github.io"})
+    assert response.headers["access-control-allow-origin"] == "https://bayuewalker.github.io"
+
+
 def test_health_and_desk_round_trip() -> None:
     client, repo = _client()
     assert client.get("/healthz").json()["status"] == "ok"
