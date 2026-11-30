@@ -70,15 +70,24 @@ def test_websocket_rejects_an_unset_production_token() -> None:
     client = TestClient(create_app(settings, factory))
     try:
         with client.websocket_connect("/ws/desk") as socket:
+            socket.send_json({"token": ""})
             socket.receive_text()
         rejected = False
     except WebSocketDisconnect:
         rejected = True
     assert rejected
+    try:
+        with client.websocket_connect("/ws/desk?token=secret") as socket:
+            socket.receive_text()
+        query_rejected = False
+    except WebSocketDisconnect:
+        query_rejected = True
+    assert query_rejected
 
     allowed = Settings(app_env="production", admin_api_token="secret", database_url="sqlite:///:memory:")
     client = TestClient(create_app(allowed, factory))
-    with client.websocket_connect("/ws/desk?token=secret") as socket:
+    with client.websocket_connect("/ws/desk") as socket:
+        socket.send_json({"token": "secret"})
         payload = socket.receive_json()
     assert "signals" in payload
     _engine, factory = init_database("sqlite:///:memory:")

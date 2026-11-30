@@ -26,7 +26,7 @@ Python 3.12, FastAPI, Arq, Postgres, Redis, Fly.io region `sin`. NVIDIA is the p
 
 Reference code, not imported at runtime:
 
-- [TradingAgents](https://github.com/bayuewalker/TradingAgents) for the analyst, debate, trader, and risk roles
+- [TradingAgents](https://github.com/bayuewalker/TradingAgents) for the earlier research shape. Runtime roles are Commander, Vantage, Atlas, Oracle, Quant, Sentinel, and Aegis
 - [Vibe-Trading](https://github.com/bayuewalker/Vibe-Trading) for deploy habits only
 
 ## Layout
@@ -36,6 +36,8 @@ config/                 universe, prefilter, validator, llm, schedules
 src/tradedesk/          pipeline, bot, api, disabled executors
 frontend/               read-only desk
 docs/PLAN.md            build contract
+docs/architecture.md    runtime boundaries
+docs/environment.md     variable names, no values
 docs/adr/               decisions
 docs/runbook.md         operator steps
 ```

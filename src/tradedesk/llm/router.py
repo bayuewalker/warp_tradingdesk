@@ -224,7 +224,16 @@ def _model(config: dict[str, Any], role: str, provider: str) -> str:
     models = config.get("models", {})
     if not isinstance(models, dict):
         raise ValueError("llm.models must be a mapping")
-    family = "analyst" if role in {"technical", "news", "research"} else role
+    named = {
+        "commander": "analyst",
+        "vantage": "analyst",
+        "atlas": "analyst",
+        "oracle": "analyst",
+        "quant": "risk",
+        "sentinel": "risk",
+        "aegis": "portfolio",
+    }
+    family = named.get(role, "analyst" if role in {"technical", "news", "research"} else role)
     if family in {"bull", "bear"}:
         family = "debater"
     if family in {"aggressive", "neutral", "conservative"}:

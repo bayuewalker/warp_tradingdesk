@@ -6,7 +6,10 @@ from typing import Any
 from arq.connections import RedisSettings
 from arq.cron import cron
 
+from tradedesk.core.safety import enforce_worker
+from tradedesk.core.settings import Settings
 from tradedesk.jobs.runtime import execute
+from tradedesk.store import Repository, init_database
 
 
 async def run_cycle_job(ctx: dict[str, Any], timeframe: str) -> dict[str, object]:
@@ -14,8 +17,32 @@ async def run_cycle_job(ctx: dict[str, Any], timeframe: str) -> dict[str, object
     return execute(timeframe)
 
 
+async def startup(ctx: dict[str, Any]) -> None:
+    del ctx
+    enforce_worker(Settings())
+
+
+async def shutdown(ctx: dict[str, Any]) -> None:
+    del ctx
+    settings = Settings()
+    engine, factory = init_database(settings.database_url)
+    session = factory()
+    try:
+        from tradedesk.core.clock import SystemClock
+
+        now = SystemClock().now()
+        repo = Repository(session)
+        repo.set_state("worker_status", "stopped", "worker", now)
+        repo.commit()
+    finally:
+        session.close()
+        engine.dispose()
+
+
 class WorkerSettings:
     functions = [run_cycle_job]
+    on_startup = startup
+    on_shutdown = shutdown
     queue_name = "arq:queue"
     redis_settings = RedisSettings.from_dsn(os.environ.get("REDIS_URL", "redis://localhost:6379"))
 

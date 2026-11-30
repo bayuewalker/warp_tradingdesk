@@ -7,6 +7,7 @@ import httpx
 
 from tradedesk.agents.graph import GraphAgent, StubAgent
 from tradedesk.core.clock import SystemClock
+from tradedesk.core.safety import enforce_worker
 from tradedesk.core.settings import Bundle, Settings
 from tradedesk.data.adapters import BybitAdapter, TwelveDataAdapter, drop_forming
 from tradedesk.data.http import _HttpxGet
@@ -49,6 +50,7 @@ class _TradingViewScanner:
 
 def execute(timeframe: str) -> dict[str, object]:
     settings = Settings()
+    enforce_worker(settings)
     bundle = Bundle()
     _engine, factory = init_database(settings.database_url)
     session = factory()
@@ -57,6 +59,7 @@ def execute(timeframe: str) -> dict[str, object]:
         agent: StubAgent | GraphAgent
         router: LLMRouter | None = None
         repo = Repository(session)
+        _beat(repo, "running")
         if settings.agent_backend == "graph":
             router = LLMRouter(
                 bundle.llm,
@@ -99,7 +102,12 @@ def execute(timeframe: str) -> dict[str, object]:
         )
         sender = TelegramSender(settings.telegram_bot_token) if settings.telegram_bot_token else None
         settle(repo, bundle, router, sender)
+        _beat(repo, "idle")
         return result
+    except Exception:  # noqa: BLE001 - the worker heartbeat must record the failed cycle
+        if "repo" in locals():
+            _beat(repo, "error")
+        raise
     finally:
         session.close()
 
@@ -116,6 +124,13 @@ def settle(repo: Repository, bundle: Bundle, router: LLMRouter | None, sender: S
             repo.set_state(key, str(current + delta), "llm", now)
     if sender is not None:
         deliver(repo, sender)
+    repo.commit()
+
+
+def _beat(repo: Repository, status: str) -> None:
+    now = SystemClock().now()
+    repo.set_state("worker_heartbeat", now.isoformat(), "worker", now)
+    repo.set_state("worker_status", status, "worker", now)
     repo.commit()
 
 

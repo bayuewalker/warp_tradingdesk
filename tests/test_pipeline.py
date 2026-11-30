@@ -285,21 +285,28 @@ def test_graph_returns_structured_decision() -> None:
         def complete(self, role: str, system: str, user: str, json_mode: bool) -> Completion:
             del system, json_mode
             prompts.append((role, user))
-            if role == "trader":
+            if role == "aegis":
                 content = json.dumps({
                     "action": "LONG",
                     "entry_type": "LIMIT",
                     "entry_price": 110,
                     "stop_loss": 102,
                     "take_profit": [124, 136],
-                    "rationale": "Structured trader.",
+                    "rationale": "Structured recommendation.",
+                    "approved": True,
                 })
-            elif role == "portfolio":
-                content = json.dumps({"pm_approved": True, "rationale": "Approved."})
-            elif role in {"aggressive", "neutral", "conservative"}:
-                content = json.dumps({"vote": "agree" if role != "conservative" else "disagree"})
+            elif role == "vantage":
+                content = json.dumps({"regime": "trend", "bias": "LONG", "summary": "Trend holds."})
+            elif role == "atlas":
+                content = json.dumps({"structure": "Pullback.", "entry_price": 110, "stop_loss": 102, "take_profit": [124], "invalidation": "Close below stop."})
+            elif role == "oracle":
+                content = json.dumps({"status": "ready", "summary": "No headline.", "event_risk": ""})
+            elif role == "quant":
+                content = json.dumps({"uncertainty": "Small sample.", "sample_note": "One bar.", "confidence_type": "MODEL_CONFIDENCE_NOT_WIN_PROBABILITY"})
+            elif role == "sentinel":
+                content = json.dumps({"exposure": "agree", "volatility": "agree", "spread": "disagree", "notes": "Spread is wide.", "policy_change": False})
             else:
-                content = f"{role} view"
+                content = json.dumps({"ok": True})
             return Completion(content, "nvidia", "meta/llama-3.3-70b-instruct", 2, 2, 5, False, [CallRecord(role, "nvidia", "m", 2, 2, 5, False, 200)])
 
     decision = GraphAgent(Fake(), mode="full").analyse(_candidate(), "unavailable", "bar")
@@ -308,10 +315,11 @@ def test_graph_returns_structured_decision() -> None:
     assert decision.model_path == "primary"
     assert decision.entry is not None
     assert decision.tokens_in > 0
-    trader_prompt = next(user for role, user in prompts if role == "trader")
-    portfolio_prompt = next(user for role, user in prompts if role == "portfolio")
-    assert "technical:" in trader_prompt
-    assert "entry_price" in portfolio_prompt
+    names = [step["agent"] for step in decision.steps]
+    assert names == ["COMMANDER", "VANTAGE", "ATLAS", "ORACLE", "QUANT", "SENTINEL", "AEGIS"]
+    assert next(step for step in decision.steps if step["agent"] == "ORACLE")["status"] == "unavailable"
+    assert "vantage:" in next(user for role, user in prompts if role == "aegis")
+    assert all(role != "oracle" for role, _user in prompts)
 
 
 class _BoomScanner:

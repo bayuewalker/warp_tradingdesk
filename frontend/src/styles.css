@@ -129,6 +129,12 @@ button { font: inherit; color: inherit; background: transparent; border: 0; curs
 .figure { margin: 0.3rem 0; font-family: "JetBrains Mono", monospace; font-size: 1.7rem; color: #34d399; }
 .stats { text-align: right; font-family: "JetBrains Mono", monospace; font-size: 0.68rem; color: var(--muted); }
 .curve { height: 11rem; border: 1px solid rgba(30, 37, 54, 0.8); border-radius: 0.75rem; background: #0b0e16; display: grid; place-items: center; color: #64748b; font-family: "JetBrains Mono", monospace; font-size: 0.72rem; text-align: center; padding: 0.8rem; }
+.curve.has-series { display: grid; grid-template-rows: 1fr auto; align-items: stretch; justify-items: stretch; }
+.curve svg { width: 100%; height: 100%; }
+.breakdown { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.55rem; font-family: "JetBrains Mono", monospace; font-size: 0.68rem; color: var(--muted); }
+.status-failed { color: #fb7185; }
+.status-done { color: #34d399; }
+.status-wait { color: #fbbf24; }
 .setup { background: #0b0e16; border: 1px solid var(--line); border-radius: 0.75rem; padding: 0.75rem; }
 .levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; border-top: 1px solid var(--line); margin-top: 0.5rem; padding-top: 0.45rem; font-family: "JetBrains Mono", monospace; font-size: 0.68rem; }
 .levels small { display: block; color: #64748b; }

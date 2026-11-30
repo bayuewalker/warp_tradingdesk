@@ -246,16 +246,65 @@ def evaluate_edge(records: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _group(records: list[dict[str, Any]], key: str) -> list[dict[str, Any]]:
+    buckets: dict[str, list[float]] = {}
+    for row in records:
+        name = str(row.get(key, ""))
+        value = row.get("realised_r")
+        if not isinstance(value, float):
+            continue
+        buckets.setdefault(name, []).append(value)
+    grouped: list[dict[str, Any]] = []
+    for name, series in sorted(buckets.items()):
+        wins = sum(1 for item in series if item > 0)
+        grouped.append({
+            "name": name,
+            "count": len(series),
+            "average_r": expectancy(series),
+            "win_rate": (wins / len(series)) if series else 0.0,
+        })
+    return grouped
+
+
 def performance_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
-    values = [float(row["realised_r"]) for row in records if isinstance(row.get("realised_r"), float)]
+    closed = [row for row in records if isinstance(row.get("realised_r"), float)]
+    values = [float(row["realised_r"]) for row in closed]
     wins = sum(1 for value in values if value > 0)
+    dated = sorted((row for row in closed if str(row.get("at", ""))), key=lambda row: str(row["at"]))
+    sequence = dated or closed
+    equity = 0.0
+    curve: list[dict[str, Any]] = []
+    for row in dated:
+        equity += float(row["realised_r"])
+        curve.append({"at": str(row["at"]), "equity_r": round(equity, 4)})
+    unrealised = [float(row["unrealised_r"]) for row in records if isinstance(row.get("unrealised_r"), float)]
+    partial = [float(row["partial_realised_r"]) for row in records if isinstance(row.get("partial_realised_r"), float)]
+    closed_total = round(sum(values), 4) if values else None
+    partial_total = round(sum(partial), 4) if partial else None
+    booked = [item for item in (closed_total, partial_total) if item is not None]
     return {
         "count": len(values),
         "win_rate": (wins / len(values)) if values else 0.0,
         "average_r": expectancy(values),
         "expectancy": expectancy(values),
         "profit_factor": profit_factor(values),
-        "max_drawdown": max_drawdown(values),
+        "max_drawdown": max_drawdown([float(row["realised_r"]) for row in sequence]),
+        "realised_r": round(sum(booked), 4) if booked else None,
+        "partial_realised_r": partial_total,
+        "unrealised_r": round(sum(unrealised), 4) if unrealised else None,
+        "equity_curve": curve,
+        "by_symbol": _group(closed, "symbol"),
+        "by_timeframe": _group(closed, "timeframe"),
+        "trades": [
+            {
+                "symbol": str(row.get("symbol", "")),
+                "timeframe": str(row.get("timeframe", "")),
+                "realised_r": float(row["realised_r"]),
+                "close_reason": str(row.get("close_reason", "")),
+                "at": str(row.get("at", "")),
+            }
+            for row in sequence
+        ],
         "edge": evaluate_edge(records),
     }
 

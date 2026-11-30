@@ -7,7 +7,7 @@ Operators only. No step in this document places an order.
 1. Open `/admin/status` or send `/status` from an admin chat.
 2. Confirm whether the circuit is open and whether new calls are tagged `fallback`.
 3. If both providers are failing, leave the agent stage paused. Candidates stay unanalysed. Do not loosen validator rules to "catch up".
-4. Lower the cycle's top N or switch `AGENT_MODE=lite` if the token budget is the constraint. Lite mode is the technical analyst, the trader, and one risk judge.
+4. Lower the cycle's top N if the token budget is the constraint. `AGENT_MODE=lite` still runs the seven roles and only relaxes the validator's agreement count.
 5. NVIDIA's free tier is not a production contract. Decide on a paid primary before any phase that can send an order.
 
 ## Model pin

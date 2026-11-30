@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import create_engine, select, update
 from sqlalchemy.engine import Engine
@@ -81,6 +81,14 @@ class Repository:
             added += 1
         self.session.flush()
         return added
+
+    def latest_close(self, symbol: str, timeframe: str) -> float | None:
+        row = self.session.scalar(
+            select(CandleRow)
+            .where(CandleRow.symbol == symbol, CandleRow.timeframe == timeframe)
+            .order_by(CandleRow.open_time.desc())
+        )
+        return None if row is None else row.close
 
     def candles(self, symbol: str, timeframe: str, as_of: datetime) -> list[Candle]:
         rows = self.session.scalars(
@@ -289,14 +297,46 @@ class Repository:
             select(NotificationRow).where(NotificationRow.status == "pending").order_by(NotificationRow.id)
         ).all())
 
-    def claim_notification(self, row: NotificationRow) -> bool:
+    def claim_notification(self, row: NotificationRow, now: datetime | None = None, lease_seconds: int = 120) -> bool:
+        moment = utc(now) if now is not None else utc(datetime.now(UTC))
+        payload = dict(row.payload)
+        payload["idempotency_key"] = row.id
+        payload["claim_expires_at"] = (moment + timedelta(seconds=lease_seconds)).isoformat()
         cursor = self.session.connection().execute(
             update(NotificationRow)
             .where(NotificationRow.id == row.id, NotificationRow.status == "pending")
-            .values(status="sending")
+            .values(status="sending", payload=payload)
         )
+        if (cursor.rowcount or 0) != 1:
+            return False
+        row.status = "sending"
+        row.payload = payload
         self.session.flush()
-        return (cursor.rowcount or 0) == 1
+        return True
+
+    def recover_expired_claims(self, now: datetime) -> int:
+        """Return abandoned sends to pending. Telegram has no idempotency key, so a recovered row can be delivered again."""
+        moment = utc(now)
+        recovered = 0
+        rows = self.session.scalars(select(NotificationRow).where(NotificationRow.status == "sending")).all()
+        for row in rows:
+            if row.sent_message_id:
+                continue
+            raw = row.payload.get("claim_expires_at") if isinstance(row.payload, dict) else None
+            if isinstance(raw, str):
+                try:
+                    expires = datetime.fromisoformat(raw)
+                except ValueError:
+                    expires = moment
+                if expires.tzinfo is None:
+                    expires = expires.replace(tzinfo=UTC)
+                if utc(expires) > moment:
+                    continue
+            row.status = "pending"
+            recovered += 1
+        if recovered:
+            self.session.flush()
+        return recovered
 
     def mark_notification(self, row: NotificationRow, status: str, error: str | None = None, message_id: str | None = None) -> None:
         row.attempts += 1
@@ -355,7 +395,17 @@ class Repository:
         return list(self.session.scalars(query).all())
 
     def runs(self) -> list[AgentRunRow]:
-        return list(self.session.scalars(select(AgentRunRow)).all())
+        return list(self.session.scalars(
+            select(AgentRunRow).order_by(AgentRunRow.started_at.desc(), AgentRunRow.id.desc())
+        ).all())
+
+    def closed_at(self, signal_id: str) -> datetime | None:
+        row = self.session.scalar(
+            select(SignalEventRow)
+            .where(SignalEventRow.signal_id == signal_id, SignalEventRow.to_status.startswith("CLOSED"))
+            .order_by(SignalEventRow.at.desc())
+        )
+        return None if row is None else utc(row.at)
 
     def llm_calls(self) -> list[LlmCallRow]:
         return list(self.session.scalars(select(LlmCallRow)).all())

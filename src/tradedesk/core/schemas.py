@@ -119,6 +119,7 @@ class AgentDecision(BaseModel):
     model_path: ModelPath = "stub"
     tokens_in: int = 0
     tokens_out: int = 0
+    steps: list[dict[str, object]] = Field(default_factory=list)
 
 
 class TakeProfit(BaseModel):

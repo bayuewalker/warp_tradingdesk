@@ -72,23 +72,101 @@ def screener_payload(repo: Repository) -> dict[str, object]:
 
 def performance_payload(repo: Repository) -> dict[str, object]:
     signals = {row.id: row for row in repo.signals()}
-    records = []
+    records: list[dict[str, object]] = []
     for outcome in repo.outcomes():
         signal = signals.get(outcome.signal_id)
-        if signal is None or outcome.realised_r is None:
+        if signal is None:
             continue
-        records.append({
+        record: dict[str, object] = {
             "symbol": signal.symbol,
             "market": market_of(signal.symbol),
             "timeframe": signal.timeframe,
-            "realised_r": outcome.realised_r,
             "close_reason": outcome.close_reason,
             "model_path": signal.model_path,
             "confidence": signal.confidence,
-        })
+        }
+        if outcome.realised_r is not None:
+            record["realised_r"] = outcome.realised_r
+            closed = repo.closed_at(signal.id)
+            if closed is not None:
+                record["at"] = closed.isoformat()
+        partial = _partial_realised(signal, outcome.entry_fill_price, outcome.realised_r, outcome.exit_legs, outcome.cost_r)
+        if partial is not None:
+            record["partial_realised_r"] = partial
+        mark = _unrealised(repo, signal, outcome.entry_fill_price, outcome.realised_r, outcome.exit_legs)
+        if mark is not None:
+            record["unrealised_r"] = mark
+        if outcome.realised_r is not None or partial is not None or mark is not None:
+            records.append(record)
     summary = performance_summary(records)
     summary["records"] = records
+    summary["lifecycle"] = _lifecycle(list(signals.values()))
     return summary
+
+
+def _steps(decision: object) -> list[object]:
+    if not isinstance(decision, dict):
+        return []
+    steps = decision.get("steps", [])
+    return steps if isinstance(steps, list) else []
+
+
+def _remaining_share(status: str, legs: object) -> float:
+    if status != "TP1_HIT":
+        return 1.0
+    if not isinstance(legs, list) or not legs:
+        return 0.5
+    closed = 0.0
+    for leg in legs:
+        share = leg.get("share") if isinstance(leg, dict) else None
+        if isinstance(share, int | float):
+            closed += float(share)
+    remaining = 1.0 - closed
+    if remaining <= 0 or remaining > 1:
+        return 0.5
+    return remaining
+
+
+def _partial_realised(signal: SignalRow, fill: float | None, realised: float | None, legs: object, cost: float) -> float | None:
+    """Booked exit-leg R for an open TP1, net of the stored cost. Fully closed outcomes stay on realised_r."""
+    if realised is not None or fill is None or signal.status != "TP1_HIT" or not isinstance(legs, list):
+        return None
+    risk = abs(fill - signal.stop_loss)
+    if risk <= 0:
+        return None
+    booked = 0.0
+    found = False
+    for leg in legs:
+        if not isinstance(leg, dict):
+            continue
+        price = leg.get("price")
+        share = leg.get("share")
+        if not isinstance(price, int | float) or not isinstance(share, int | float):
+            continue
+        signed = (float(price) - fill) if signal.direction == "LONG" else (fill - float(price))
+        booked += float(share) * signed / risk
+        found = True
+    if not found:
+        return None
+    return round(booked - cost, 4)
+
+
+def _unrealised(repo: Repository, signal: SignalRow, fill: float | None, realised: float | None, legs: object) -> float | None:
+    if realised is not None or fill is None or signal.status not in {"OPEN", "TP1_HIT"}:
+        return None
+    mark = repo.latest_close(signal.symbol, signal.timeframe)
+    risk = abs(fill - signal.stop_loss)
+    if mark is None or risk <= 0:
+        return None
+    signed = (mark - fill) if signal.direction == "LONG" else (fill - mark)
+    return round(_remaining_share(signal.status, legs) * signed / risk, 4)
+
+
+def _lifecycle(signals: list[SignalRow]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for row in signals:
+        counts[row.status] = counts.get(row.status, 0) + 1
+    return counts
 
 
 def desk_payload(repo: Repository) -> dict[str, object]:
@@ -107,6 +185,9 @@ def desk_payload(repo: Repository) -> dict[str, object]:
                 "model_path": row.model_path,
                 "tokens": row.tokens_in + row.tokens_out,
                 "error": row.error,
+                "started_at": utc(row.started_at).isoformat(),
+                "duration_ms": row.duration_ms,
+                "steps": _steps(row.decision),
             }
             for row in repo.runs()
         ],
