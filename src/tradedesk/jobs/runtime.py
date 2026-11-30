@@ -10,8 +10,11 @@ from tradedesk.core.clock import SystemClock
 from tradedesk.core.settings import Bundle, Settings
 from tradedesk.data.adapters import BybitAdapter, TwelveDataAdapter, drop_forming
 from tradedesk.data.http import _HttpxGet
-from tradedesk.jobs.cycle import run_cycle
+from tradedesk.jobs.cycle import _spread, run_cycle
 from tradedesk.llm.router import HttpxTransport, LLMRouter
+from tradedesk.notify.outbox import Sender, deliver
+from tradedesk.notify.telegram import TelegramSender
+from tradedesk.outcomes.track import track_outcomes
 from tradedesk.screener.discovery import TradingViewDiscovery
 from tradedesk.store import Repository, init_database
 
@@ -52,12 +55,15 @@ def execute(timeframe: str) -> dict[str, object]:
     try:
         mode = settings.agent_mode or str(bundle.llm.get("mode", "full"))
         agent: StubAgent | GraphAgent
+        router: LLMRouter | None = None
+        repo = Repository(session)
         if settings.agent_backend == "graph":
             router = LLMRouter(
                 bundle.llm,
                 settings.nvidia_api_key,
                 settings.openrouter_api_key,
                 HttpxTransport(httpx.Client()),
+                spent_tokens=_spent(repo),
             )
             agent = GraphAgent(router, mode=mode)
         else:
@@ -81,15 +87,39 @@ def execute(timeframe: str) -> dict[str, object]:
             candles = adapter.fetch_candles(symbol, tf, since, 300)
             return drop_forming(candles, as_of, tf)
 
-        return run_cycle(
-            Repository(session),
+        result = run_cycle(
+            repo,
             SystemClock(),
             bundle,
             agent,
             source,
             timeframe,
-            chat_id="private",
+            chat_id=settings.telegram_chat_id or "private",
             discovery=discovery,
         )
+        sender = TelegramSender(settings.telegram_bot_token) if settings.telegram_bot_token else None
+        settle(repo, bundle, router, sender)
+        return result
     finally:
         session.close()
+
+
+def settle(repo: Repository, bundle: Bundle, router: LLMRouter | None, sender: Sender | None) -> None:
+    """Paper outcomes, the daily token counter, and the outbox. No broker call."""
+    now = SystemClock().now()
+    track_outcomes(repo, now, bundle.validator, lambda symbol: _spread(bundle.spreads, symbol))
+    if router is not None:
+        delta = router.spent - router.spent_at_start
+        if delta:
+            key = f"llm_tokens:{now.date().isoformat()}"
+            current = int(repo.state(key, "0") or "0")
+            repo.set_state(key, str(current + delta), "llm", now)
+    if sender is not None:
+        deliver(repo, sender)
+    repo.commit()
+
+
+def _spent(repo: Repository) -> int:
+    key = f"llm_tokens:{SystemClock().now().date().isoformat()}"
+    raw = repo.state(key, "0")
+    return int(raw or "0")

@@ -80,7 +80,8 @@ def run_cycle(
         visible = candles_as_of(raw, as_of, timeframe)
         repo.upsert_candles(visible)
         stored = candles_as_of(repo.candles(symbol, timeframe, as_of), as_of, timeframe)
-        flag = guard_candles(stored, timeframe, as_of) or freshness_reason(stored, timeframe, as_of)
+        allow_weekend = market_of(symbol) in closed_markets
+        flag = guard_candles(stored, timeframe, as_of, allow_weekend=allow_weekend) or freshness_reason(stored, timeframe, as_of)
         if flag:
             _candidate(repo, cycle.id, symbol, None, 0, version, False, {}, {}, {"guard": flag})
             continue
@@ -164,8 +165,8 @@ def run_cycle(
             "ok" if result.passed else "rejected",
             started,
             0,
-            0,
-            0,
+            decision.tokens_in,
+            decision.tokens_out,
             decision.model_path,
             decision.model_dump(),
             None if result.passed else ",".join(result.reason_codes),

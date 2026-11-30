@@ -108,7 +108,7 @@ Private, read only, laid out like a desktop terminal: list on the left, chart in
 
 One Fly app, process groups `api`, `worker`, `scheduler`, `bot`. The bot scales to exactly one. Region `sin`.
 
-Secrets, never committed: `NVIDIA_API_KEY`, `OPENROUTER_API_KEY`, `TWELVEDATA_API_KEY`, `NEWS_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USER_IDS`, `TELEGRAM_ADMIN_IDS`, `DATABASE_URL`, `REDIS_URL`, `ADMIN_API_TOKEN`.
+Secrets, never committed: `NVIDIA_API_KEY`, `OPENROUTER_API_KEY`, `TWELVEDATA_API_KEY`, `NEWS_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_ALLOWED_USER_IDS`, `TELEGRAM_ADMIN_IDS`, `DATABASE_URL`, `REDIS_URL`, `ADMIN_API_TOKEN`.
 
 ## Tests that must stay green
 

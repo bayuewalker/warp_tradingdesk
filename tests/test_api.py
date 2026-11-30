@@ -51,7 +51,27 @@ def test_health_and_desk_round_trip() -> None:
     assert paused.json()["paused"] is True
 
 
-def test_bot_allowlist_and_pause() -> None:
+def test_websocket_rejects_an_unset_production_token() -> None:
+    from starlette.websockets import WebSocketDisconnect
+
+    from tradedesk.api.main import create_app
+
+    _engine, factory = init_database("sqlite:///:memory:")
+    settings = Settings(app_env="production", admin_api_token="", database_url="sqlite:///:memory:")
+    client = TestClient(create_app(settings, factory))
+    try:
+        with client.websocket_connect("/ws/desk") as socket:
+            socket.receive_text()
+        rejected = False
+    except WebSocketDisconnect:
+        rejected = True
+    assert rejected
+
+    allowed = Settings(app_env="production", admin_api_token="secret", database_url="sqlite:///:memory:")
+    client = TestClient(create_app(allowed, factory))
+    with client.websocket_connect("/ws/desk?token=secret") as socket:
+        payload = socket.receive_json()
+    assert "signals" in payload
     _engine, factory = init_database("sqlite:///:memory:")
     session = factory()
     repo = Repository(session)

@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     twelvedata_api_key: str = ""
     news_api_key: str = ""
     telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
     telegram_allowed_user_ids: str = ""
     telegram_admin_ids: str = ""
     agent_backend: str = "stub"

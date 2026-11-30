@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, update
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
@@ -24,7 +24,7 @@ from tradedesk.core.models import (
     SystemStateRow,
     ValidationRow,
 )
-from tradedesk.core.schemas import Candle, ExecutionResult, SignalDraft, new_id
+from tradedesk.core.schemas import Candle, ExecutionResult, SignalDraft, new_id, short_id_from
 
 
 def make_engine(url: str) -> Engine:
@@ -218,26 +218,31 @@ class Repository:
         if existing is not None:
             return existing, False
         row = _signal_row(draft, cycle_id, key)
-        try:
-            with self.session.begin_nested():
-                self.session.add(row)
-                self.session.add(SignalEventRow(
-                    signal_id=row.id,
-                    from_status="",
-                    to_status=row.status,
-                    at=utc(draft.created_at),
-                    actor="validator",
-                    detail={"reason_codes": draft.reason_codes},
-                ))
-                if draft.status == "PUBLISHED":
-                    self.session.add(_notification(row.id, chat_id, "signal", text))
-                self.session.flush()
-        except IntegrityError:
-            found = self.session.scalar(select(SignalRow).where(SignalRow.idempotency_key == key))
-            if found is None:
-                raise
-            return found, False
-        return row, True
+        for _attempt in range(5):
+            try:
+                with self.session.begin_nested():
+                    self.session.add(row)
+                    self.session.add(SignalEventRow(
+                        signal_id=row.id,
+                        from_status="",
+                        to_status=row.status,
+                        at=utc(draft.created_at),
+                        actor="validator",
+                        detail={"reason_codes": draft.reason_codes},
+                    ))
+                    if draft.status == "PUBLISHED":
+                        self.session.add(_notification(row.id, chat_id, "signal", text))
+                    self.session.flush()
+                return row, True
+            except IntegrityError:
+                found = self.session.scalar(select(SignalRow).where(SignalRow.idempotency_key == key))
+                if found is not None:
+                    return found, False
+                replacement = short_id_from(new_id())
+                text = text.replace(draft.short_id, replacement)
+                draft.short_id = replacement
+                row = _signal_row(draft, cycle_id, key)
+        raise RuntimeError("short id collision")
 
     def add_validation(self, signal_id: str | None, candidate_id: str | None, passed: bool, reasons: list[str], checks: dict[str, object]) -> None:
         self.session.add(ValidationRow(
@@ -283,6 +288,15 @@ class Repository:
         return list(self.session.scalars(
             select(NotificationRow).where(NotificationRow.status == "pending").order_by(NotificationRow.id)
         ).all())
+
+    def claim_notification(self, row: NotificationRow) -> bool:
+        cursor = self.session.connection().execute(
+            update(NotificationRow)
+            .where(NotificationRow.id == row.id, NotificationRow.status == "pending")
+            .values(status="sending")
+        )
+        self.session.flush()
+        return (cursor.rowcount or 0) == 1
 
     def mark_notification(self, row: NotificationRow, status: str, error: str | None = None, message_id: str | None = None) -> None:
         row.attempts += 1

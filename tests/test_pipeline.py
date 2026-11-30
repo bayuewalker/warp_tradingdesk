@@ -250,9 +250,12 @@ def test_router_failsover_and_opens_the_circuit() -> None:
 
 
 def test_graph_returns_structured_decision() -> None:
+    prompts: list[tuple[str, str]] = []
+
     class Fake:
         def complete(self, role: str, system: str, user: str, json_mode: bool) -> Completion:
-            del system, user, json_mode
+            del system, json_mode
+            prompts.append((role, user))
             if role == "trader":
                 content = json.dumps({
                     "action": "LONG",
@@ -267,7 +270,7 @@ def test_graph_returns_structured_decision() -> None:
             elif role in {"aggressive", "neutral", "conservative"}:
                 content = json.dumps({"vote": "agree" if role != "conservative" else "disagree"})
             else:
-                content = "context only"
+                content = f"{role} view"
             return Completion(content, "nvidia", "meta/llama-3.3-70b-instruct", 2, 2, 5, False, [CallRecord(role, "nvidia", "m", 2, 2, 5, False, 200)])
 
     decision = GraphAgent(Fake(), mode="full").analyse(_candidate(), "unavailable", "bar")
@@ -275,6 +278,11 @@ def test_graph_returns_structured_decision() -> None:
     assert decision.pm_approved
     assert decision.model_path == "primary"
     assert decision.entry is not None
+    assert decision.tokens_in > 0
+    trader_prompt = next(user for role, user in prompts if role == "trader")
+    portfolio_prompt = next(user for role, user in prompts if role == "portfolio")
+    assert "technical:" in trader_prompt
+    assert "entry_price" in portfolio_prompt
 
 
 class _BoomScanner:
@@ -358,6 +366,67 @@ def test_same_candle_stop_wins_and_edge_gate_is_fixed() -> None:
     }
     assert evaluate_soak(perfect) == []
     assert track_outcomes(repo, MOMENT, bundle.validator, lambda symbol: 0.3) >= 0
+
+
+def test_weekend_gap_is_allowed_only_for_closed_markets() -> None:
+    from tradedesk.core.clock import bar_delta
+    from tradedesk.data.adapters import static_candles
+
+    start = last_closed_open(MOMENT, "1H") - bar_delta("1H") * 399
+    candles = static_candles("XAU/USD", "1H", start, 400, 2300, 8)
+    kept = [candle for candle in candles if not weekend_closed(candle.open_time)]
+    assert len(kept) >= 210
+    as_of = bar_close_time(kept[-1].open_time, "1H")
+    assert guard_candles(kept, "1H", as_of, allow_weekend=True) is None
+    assert guard_candles(kept, "1H", as_of, allow_weekend=False) == "GAP"
+    wednesday = next(candle for candle in candles if candle.open_time.weekday() == 2)
+    holed = [candle for candle in candles if candle.open_time != wednesday.open_time]
+    assert guard_candles(holed, "1H", bar_close_time(holed[-1].open_time, "1H"), allow_weekend=True) == "GAP"
+
+
+def test_short_ids_are_eight_characters() -> None:
+    from tradedesk.core.schemas import new_id, short_id_from
+
+    assert len(short_id_from(new_id())) == 8
+
+
+def test_daily_token_budget_carries_into_the_next_router() -> None:
+    from tradedesk.jobs.runtime import settle
+    from tradedesk.store import Repository, init_database
+
+    _engine, factory = init_database("sqlite:///:memory:")
+    repo = Repository(factory())
+    bundle = Bundle()
+    config = dict(bundle.llm)
+    config["daily_token_budget"] = 7
+    clock = FrozenClock(MOMENT)
+    first = LLMRouter(config, "nvidia-key", "openrouter-key", _Script([(200, _ok())]), clock)
+    first.complete("analyst", "sys", "user", True)
+    settle(repo, bundle, first, None)
+    key = f"llm_tokens:{datetime.now(UTC).date().isoformat()}"
+    assert int(repo.state(key)) == 7
+    second = LLMRouter(config, "nvidia-key", "openrouter-key", _Script([(200, _ok())]), clock, spent_tokens=int(repo.state(key)))
+    try:
+        second.complete("analyst", "sys", "user", True)
+        raised = False
+    except ProviderError:
+        raised = True
+    assert raised
+
+
+def test_settle_drains_the_outbox() -> None:
+    from tradedesk.jobs.runtime import settle
+    from tradedesk.store import Repository, init_database
+
+    _engine, factory = init_database("sqlite:///:memory:")
+    repo = Repository(factory())
+    bundle = Bundle()
+    book = __import__("tradedesk.cli", fromlist=["_book"])._book(bundle, "1H", MOMENT)
+    run_cycle(repo, FrozenClock(MOMENT), bundle, _agent(), lambda symbol, timeframe, as_of: book[(symbol, timeframe)], "1H")
+    sender = RecordingSender()
+    settle(repo, bundle, None, sender)
+    assert sender.sent
+    assert deliver(repo, sender) == 0
 
 
 def test_executors_have_no_broker_client() -> None:

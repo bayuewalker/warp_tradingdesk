@@ -103,7 +103,8 @@ def create_app(settings: Settings | None = None, factory: sessionmaker[Session] 
     @app.websocket("/ws/desk")
     async def desk_socket(socket: WebSocket) -> None:
         token = socket.query_params.get("token", "")
-        if token != settings.token():
+        expected = settings.token()
+        if not expected or token != expected:
             await socket.close(code=1008)
             return
         await socket.accept()

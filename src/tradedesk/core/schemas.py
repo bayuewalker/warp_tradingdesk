@@ -30,7 +30,10 @@ def new_id() -> str:
 
 
 def short_id_from(value: str) -> str:
-    return value.replace("-", "").upper()[:4]
+    compact = value.replace("-", "").upper()
+    if len(compact) >= 8:
+        return compact[:8]
+    return f"{compact}{uuid4().hex.upper()}"[:8]
 
 
 class Candle(BaseModel):
@@ -114,6 +117,8 @@ class AgentDecision(BaseModel):
     rationale: dict[str, str] = Field(default_factory=dict)
     mode: str = "full"
     model_path: ModelPath = "stub"
+    tokens_in: int = 0
+    tokens_out: int = 0
 
 
 class TakeProfit(BaseModel):

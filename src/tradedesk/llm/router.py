@@ -79,6 +79,7 @@ class LLMRouter:
         transport: Transport,
         clock: Clock | None = None,
         accounting: Accounting | None = None,
+        spent_tokens: int = 0,
     ) -> None:
         self.config = config
         self.keys = {"nvidia": nvidia_key, "openrouter": openrouter_key}
@@ -101,7 +102,12 @@ class LLMRouter:
                 int(config.get("circuit_open_seconds", 300)),
             ),
         }
-        self._daily_tokens = 0
+        self._daily_tokens = spent_tokens
+        self.spent_at_start = spent_tokens
+
+    @property
+    def spent(self) -> int:
+        return self._daily_tokens
 
     def complete(self, role: str, system: str, user: str, json_mode: bool) -> Completion:
         now = self.clock.now()

@@ -19,16 +19,21 @@ class RecordingSender:
 
 
 def deliver(repo: Repository, sender: Sender, max_attempts: int = 5) -> int:
-    """Send pending outbox rows. A crash after send and before the mark retries at most once more."""
+    """Send pending outbox rows. A claim is committed before the send so a second process cannot take the same row."""
     delivered = 0
-    for row in repo.pending_notifications():
+    for row in list(repo.pending_notifications()):
+        if not repo.claim_notification(row):
+            continue
+        repo.commit()
         text = str(row.payload.get("text", ""))
         try:
             message_id = sender.send(row.chat_id, text)
         except Exception as exc:  # noqa: BLE001 - the outbox must record every transport failure
             status = "failed" if row.attempts + 1 >= max_attempts else "pending"
             repo.mark_notification(row, status, str(exc))
+            repo.commit()
             continue
         repo.mark_notification(row, "sent", message_id=message_id)
+        repo.commit()
         delivered += 1
     return delivered

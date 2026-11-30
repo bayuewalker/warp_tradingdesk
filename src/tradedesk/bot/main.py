@@ -2,9 +2,13 @@ from __future__ import annotations
 
 import asyncio
 
+from sqlalchemy.orm import Session, sessionmaker
+
 from tradedesk.bot.handlers import dispatch
 from tradedesk.core.clock import SystemClock
 from tradedesk.core.settings import Settings
+from tradedesk.notify.outbox import deliver
+from tradedesk.notify.telegram import TelegramSender
 from tradedesk.store import Repository, init_database
 
 
@@ -31,7 +35,25 @@ def main() -> None:
         if reply:
             await message.answer(reply)
 
-    asyncio.run(dispatcher.start_polling(bot))
+    async def runner() -> None:
+        drain = asyncio.create_task(_drain(factory, settings))
+        try:
+            await dispatcher.start_polling(bot)
+        finally:
+            drain.cancel()
+
+    asyncio.run(runner())
+
+
+async def _drain(factory: sessionmaker[Session], settings: Settings) -> None:
+    sender = TelegramSender(settings.telegram_bot_token)
+    while True:
+        session = factory()
+        try:
+            deliver(Repository(session), sender)
+        finally:
+            session.close()
+        await asyncio.sleep(5)
 
 
 if __name__ == "__main__":

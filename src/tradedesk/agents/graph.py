@@ -117,23 +117,24 @@ class GraphAgent:
         try:
             for role in roles:
                 json_mode = role in {"trader", "aggressive", "neutral", "conservative", "portfolio"}
-                texts[role] = self._role(role, context, bar_key, candidate, json_mode)
+                prior = _prior(texts)
+                texts[role] = self._role(role, context, prior, bar_key, candidate, json_mode)
                 if self.records and self.records[-1].fallback:
                     model_path = "fallback"
         except ProviderError:
             return AgentDecision(action="NO_TRADE", mode=self.mode, model_path="fallback", rationale={"risk": "provider unavailable"})
-        return _decision_from(texts, self.mode, model_path)
+        return _decision_from(texts, self.mode, model_path, _tokens(self.records))
 
-
-    def _role(self, role: str, context: str, bar_key: str, candidate: ScoredCandidate, json_mode: bool) -> str:
+    def _role(self, role: str, context: str, prior: str, bar_key: str, candidate: ScoredCandidate, json_mode: bool) -> str:
         key = (candidate.symbol, candidate.timeframe, bar_key, "v1", role)
         cached = self.cache.get(key)
-        if cached is not None and role in {"technical", "news"}:
+        if cached is not None and not prior and role in {"technical", "news"}:
             return cached
         system = _system(role)
-        completion = self.completer.complete(role, system, context, json_mode)
+        user = context if not prior else f"{context}\n\nEarlier analysis:\n{prior}"
+        completion = self.completer.complete(role, system, user, json_mode)
         self.records.append(completion)
-        if role in {"technical", "news"}:
+        if not prior and role in {"technical", "news"}:
             self.cache.put(key, completion.content)
         return completion.content
 
@@ -171,7 +172,21 @@ def _system(role: str) -> str:
     return f"You are the {role} analyst. Be concise. Do not propose an order to a broker."
 
 
-def _decision_from(texts: dict[str, str], mode: str, model_path: str) -> AgentDecision:
+def _prior(texts: dict[str, str]) -> str:
+    joined = "\n".join(f"{name}: {value}" for name, value in texts.items())
+    if len(joined) <= 4000:
+        return joined
+    return joined[-4000:]
+
+
+def _tokens(records: list[Completion]) -> tuple[int, int]:
+    return (
+        sum(item.tokens_in for item in records),
+        sum(item.tokens_out for item in records),
+    )
+
+
+def _decision_from(texts: dict[str, str], mode: str, model_path: str, usage: tuple[int, int] = (0, 0)) -> AgentDecision:
     try:
         trade = _TradeJson.model_validate(json.loads(texts.get("trader", "")))
     except (json.JSONDecodeError, ValidationError):
@@ -212,4 +227,6 @@ def _decision_from(texts: dict[str, str], mode: str, model_path: str) -> AgentDe
         },
         mode=mode,
         model_path=path,  # type: ignore[arg-type]
+        tokens_in=usage[0],
+        tokens_out=usage[1],
     )
