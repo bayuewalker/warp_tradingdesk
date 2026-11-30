@@ -39,23 +39,26 @@ class Settings(BaseSettings):
     telegram_admin_ids: str = ""
     agent_backend: str = "stub"
     agent_mode: str = ""
+    live_execution_enabled: bool = False
+    mt5_execution_enabled: bool = False
+    threecommas_execution_enabled: bool = False
+    paper_trading_enabled: bool = True
     sentry_dsn: str = ""
     desk_origin: str = "http://127.0.0.1:5173"
     desk_origins: str = ""
 
     def allowed_origins(self) -> list[str]:
         found: list[str] = []
-        raw = (
-            self.desk_origin,
-            "http://127.0.0.1:5173",
-            "http://localhost:5173",
-            "https://bayuewalker.github.io",
-            *self.desk_origins.split(","),
-        )
+        raw = [self.desk_origin, *self.desk_origins.split(","), "https://bayuewalker.github.io"]
+        if self.app_env != "production":
+            raw.extend(["http://127.0.0.1:5173", "http://localhost:5173"])
         for item in raw:
-            origin = item.strip()
-            if origin and origin not in found:
-                found.append(origin)
+            origin = item.strip().rstrip("/")
+            if not origin or origin in found:
+                continue
+            if self.app_env == "production" and _local_origin(origin):
+                continue
+            found.append(origin)
         return found
 
     def token(self) -> str:
@@ -70,6 +73,10 @@ class Settings(BaseSettings):
 
     def admins(self) -> set[int]:
         return _ids(self.telegram_admin_ids)
+
+
+def _local_origin(origin: str) -> bool:
+    return origin.startswith("http://127.0.0.1") or origin.startswith("http://localhost") or origin.startswith("https://localhost")
 
 
 def _ids(raw: str) -> set[int]:

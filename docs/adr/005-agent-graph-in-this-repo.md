@@ -12,7 +12,7 @@ Warp runs its own role graph shaped after TradingAgents. It does not import that
 
 TradingAgents 0.2.1 is an equity research graph. The trader returns prose ending in `FINAL TRANSACTION PROPOSAL`, and the data tools call yfinance or Alpha Vantage. Pinning it as a runtime dependency would either leak those tools into forex and crypto or require a fork patch before this repo can boot.
 
-The roles we keep are the technical analyst, the news analyst, one bull and bear round, the research manager, the trader, three risk stances, and the portfolio manager. Fundamentals and social sentiment stay off.
+The locked roles are Commander, Vantage, Atlas, Oracle, Quant, Sentinel, and Aegis. Commander schedules the others and does not invent prices. Sentinel cannot change risk policy. Aegis cannot override the deterministic validator.
 
 ## Consequences
 

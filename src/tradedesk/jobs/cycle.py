@@ -139,7 +139,8 @@ def run_cycle(
         try:
             decision = agent.analyse(item, news_status, as_of.isoformat())
         except Exception as exc:  # noqa: BLE001
-            repo.add_agent_run(cycle.id, "full", "error", started, 0, 0, 0, "primary", {}, str(exc))
+            failed_at = clock.now()
+            repo.add_agent_run(cycle.id, "full", "error", started, _millis(started, failed_at), 0, 0, "primary", {}, str(exc)[:500])
             continue
         from tradedesk.core.schemas import AgentDecision
         if not isinstance(decision, AgentDecision):
@@ -159,18 +160,31 @@ def run_cycle(
             news_status,
             version,
         )
-        repo.add_agent_run(
+        finished = clock.now()
+        run = repo.add_agent_run(
             cycle.id,
             decision.mode,
             "ok" if result.passed else "rejected",
             started,
-            0,
+            _millis(started, finished),
             decision.tokens_in,
             decision.tokens_out,
             decision.model_path,
             decision.model_dump(),
             None if result.passed else ",".join(result.reason_codes),
         )
+        for role, record in getattr(agent, "calls", []):
+            repo.add_llm_call(
+                run.id,
+                str(role),
+                record.provider,
+                record.model,
+                record.tokens_in,
+                record.tokens_out,
+                record.latency_ms,
+                record.fallback,
+                200,
+            )
         if not result.passed or result.draft is None:
             repo.add_validation(None, None, False, result.reason_codes, result.checks)
             continue
@@ -236,6 +250,10 @@ def _candidate(
         components,
         flags,
     )
+
+
+def _millis(started: datetime, finished: datetime) -> int:
+    return max(0, int((finished - started).total_seconds() * 1000))
 
 
 def _spread(document: dict[str, Any], symbol: str) -> float:

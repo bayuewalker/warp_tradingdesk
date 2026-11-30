@@ -42,11 +42,11 @@ export function deskSocketUrl(authToken: string): string | null {
     const httpUrl = requestUrl("/ws/desk");
     if (httpUrl.startsWith("/")) {
       const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-      return `${protocol}//${location.host}/ws/desk?token=${encodeURIComponent(authToken)}`;
+      return `${protocol}//${location.host}/ws/desk`;
     }
     const parsed = new URL(httpUrl);
     parsed.protocol = parsed.protocol === "https:" ? "wss:" : "ws:";
-    parsed.searchParams.set("token", authToken);
+    parsed.search = "";
     return parsed.toString();
   } catch {
     return null;

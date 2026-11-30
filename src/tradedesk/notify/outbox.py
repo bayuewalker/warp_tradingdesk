@@ -22,6 +22,8 @@ def deliver(repo: Repository, sender: Sender, max_attempts: int = 5) -> int:
     """Send pending outbox rows. A claim is committed before the send so a second process cannot take the same row."""
     delivered = 0
     for row in list(repo.pending_notifications()):
+        if row.sent_message_id:
+            continue
         if not repo.claim_notification(row):
             continue
         repo.commit()

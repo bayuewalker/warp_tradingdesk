@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { apiLabel, deskSocketUrl, loadDesk, loadSignal } from "./api";
 import { TradingFloor } from "./Floor";
-import type { Candle, Candidate, Desk, Signal } from "./types";
+import { formatPercent, formatPrice, formatR, formatStamp, seatLabel } from "./format";
+import type { AgentStep, Candle, Candidate, Desk, Signal } from "./types";
 import { token } from "./types";
 import "./styles.css";
 
@@ -47,6 +48,7 @@ function App() {
     const socketUrl = deskSocketUrl(token);
     if (socketUrl) {
       socket = new WebSocket(socketUrl);
+      socket.onopen = () => socket?.send(JSON.stringify({ token }));
       socket.onmessage = (event) => {
         const next = JSON.parse(String(event.data)) as Desk;
         if (!stop && Array.isArray(next.signals)) setDesk(next);
@@ -148,7 +150,8 @@ function App() {
           <div className="section-label"><span>AI agent room</span><span>Paper mode</span></div>
           <div className="agents">
             {ROLES.map((item) => {
-              const text = item.id === "commander" ? commanderReport(latestRun) : current ? roleReport(current, item.id) : "";
+              const step = findStep(latestRun, item.id);
+              const text = stepText(step) || (item.id === "commander" ? commanderReport(latestRun) : current ? roleReport(current, item.id) : "");
               return (
                 <button key={item.id} className={selectedRole === item.id ? "agent active" : "agent"} style={{ borderLeftColor: item.color }} onClick={() => setSelectedRole(item.id)}>
                   <header>
@@ -158,7 +161,7 @@ function App() {
                     </span>
                   </header>
                   <div className="row">
-                    <span>{seatStatus(item.id, offline, text, latestRun, current)}</span>
+                    <span className={statusClass(seatStatus(item.id, offline, text, latestRun, current))}>{seatStatus(item.id, offline, text, latestRun, current)}</span>
                     <span className="tag" style={{ color: item.color, borderColor: item.color }}>{item.badge}</span>
                   </div>
                   <p>{item.task}</p>
@@ -205,7 +208,8 @@ function App() {
                 <div>OPEN {offline ? "—" : String(open.length)}</div>
               </div>
             </div>
-            <div className="curve">{offline ? "No feed connected." : "No equity series on the desk API."}</div>
+            <EquityCurve desk={desk} offline={offline} />
+            <Breakdown desk={desk} offline={offline} />
           </section>
           <Analysis signal={current} offline={offline} />
         </div>
@@ -264,15 +268,53 @@ function OutcomeFigure({ desk, offline }: { desk: Desk | null; offline: boolean 
   const wins = Math.round(desk.performance.win_rate * desk.performance.count);
   return (
     <>
-      <p className="figure">{desk.performance.expectancy.toFixed(2)}R</p>
-      <p className="muted">{wins} wins · {desk.performance.count - wins} losses · {(desk.performance.win_rate * 100).toFixed(1)}%</p>
+      <p className="figure">{formatR(desk.performance.expectancy)}</p>
+      <p className="muted">{wins} wins · {desk.performance.count - wins} losses · {formatPercent(desk.performance.win_rate)}</p>
     </>
+  );
+}
+
+function EquityCurve({ desk, offline }: { desk: Desk | null; offline: boolean }) {
+  if (offline || !desk) return <div className="curve">No feed connected.</div>;
+  const points = desk.performance.equity_curve ?? [];
+  if (points.length === 0) return <div className="curve">No closed paper outcomes yet.</div>;
+  const values = points.map((point) => point.equity_r);
+  const low = Math.min(...values, 0);
+  const high = Math.max(...values, 0);
+  const span = high - low || 1;
+  const coords = values.map((value, index) => {
+    const x = points.length === 1 ? 50 : (index / (points.length - 1)) * 100;
+    const y = 100 - ((value - low) / span) * 100;
+    return `${x},${y}`;
+  }).join(" ");
+  return (
+    <div className="curve has-series" aria-label="Paper equity in R">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img">
+        <polyline fill="none" stroke="#22d3ee" strokeWidth="2" points={coords} />
+      </svg>
+      <span>{formatR(values[values.length - 1] ?? 0)} realised</span>
+    </div>
+  );
+}
+
+function Breakdown({ desk, offline }: { desk: Desk | null; offline: boolean }) {
+  if (offline || !desk || desk.performance.count === 0) return null;
+  const performance = desk.performance;
+  return (
+    <div className="breakdown">
+      <span>Profit factor {performance.profit_factor.toFixed(2)}</span>
+      <span>Average {formatR(performance.average_r)}</span>
+      <span>Realised {performance.realised_r === null ? "—" : formatR(performance.realised_r)}</span>
+      <span>Unrealised {performance.unrealised_r === null ? "—" : formatR(performance.unrealised_r)}</span>
+      {performance.by_symbol.map((row) => <span key={row.name}>{row.name} {row.count} · {formatR(row.average_r)}</span>)}
+      {performance.by_timeframe.map((row) => <span key={`tf-${row.name}`}>{row.name} {row.count} · {formatPercent(row.win_rate)}</span>)}
+    </div>
   );
 }
 
 function drawdown(desk: Desk | null, offline: boolean): string {
   if (offline || !desk || desk.performance.count === 0) return "—";
-  return `${desk.performance.max_drawdown.toFixed(2)}R`;
+  return formatR(desk.performance.max_drawdown);
 }
 
 function Analysis({ signal, offline }: { signal: Signal | undefined; offline: boolean }) {
@@ -283,7 +325,7 @@ function Analysis({ signal, offline }: { signal: Signal | undefined; offline: bo
         <div className="setup">
           <div style={{ display: "flex", justifyContent: "space-between" }}>
             <strong>{signal.symbol} <span className={signal.direction === "LONG" ? "long" : "short"}>{signal.direction}</span></strong>
-            <span className="muted">{signal.created_at ? signal.created_at : signal.timeframe}</span>
+            <span className="muted">{formatStamp(signal.created_at)}</span>
           </div>
           <p>{signal.rationale.decision || signal.rationale.bull || "No written rationale on this signal."}</p>
           <div className="levels">
@@ -296,7 +338,7 @@ function Analysis({ signal, offline }: { signal: Signal | undefined; offline: bo
       <div className="metrics">
         <div><small>PATH</small>{offline || !signal ? "—" : signal.agents.model_path}</div>
         <div><small>CONFIDENCE</small>{offline || !signal ? "—" : signal.confidence}</div>
-        <div><small>R:R</small>{offline || !signal ? "—" : signal.risk_reward}</div>
+        <div><small>R:R</small>{offline || !signal ? "—" : formatR(signal.risk_reward)}</div>
       </div>
     </section>
   );
@@ -347,10 +389,28 @@ function commanderReport(run: Desk["agents"][number] | undefined): string {
   return [run.mode, run.status, run.model_path, `${run.tokens} tokens`, run.error].filter((part) => part !== null && part !== "").join(" · ");
 }
 
+function findStep(run: Desk["agents"][number] | undefined, role: string): AgentStep | undefined {
+  return run?.steps?.find((step) => step.agent.toLowerCase() === role);
+}
+
+function stepText(step: AgentStep | undefined): string {
+  if (!step) return "";
+  return [step.summary, step.error, step.provider].filter((part) => part).join(" · ");
+}
+
+function statusClass(label: string): string {
+  if (label === "FAILED" || label === "REJECTED") return "status-failed";
+  if (label === "DONE") return "status-done";
+  if (label === "UNAVAILABLE" || label === "NO NEWS" || label === "RUNNING") return "status-wait";
+  return "";
+}
+
 function seatStatus(role: string, offline: boolean, report: string, run: Desk["agents"][number] | undefined, signal: Signal | undefined): string {
   if (offline) return "OFFLINE";
-  if (role === "commander" && run?.status) return run.status.toUpperCase();
-  if (role === "oracle" && signal?.flags.news_status === "unavailable" && !report) return "NO NEWS";
+  const step = findStep(run, role);
+  if (role === "oracle" && (step?.status === "unavailable" || signal?.flags.news_status === "unavailable") && step?.status !== "completed") return "NO NEWS";
+  if (step) return seatLabel(step.status, false);
+  if (role === "commander" && run?.status) return seatLabel(run.status, false);
   return report ? "REPORT" : "IDLE";
 }
 
@@ -376,22 +436,9 @@ function candidateText(row: Candidate): string {
 }
 
 function roleReport(signal: Signal, role: string): string {
-  const text = signal.rationale;
-  if (role === "technical") return text.technical?.trim() ?? "";
-  if (role === "news") return text.news?.trim() ?? "";
-  if (role === "bull") return text.bull?.trim() ?? "";
-  if (role === "bear") return text.bear?.trim() ?? "";
-  if (role === "research") return text.research?.trim() ?? "";
-  if (role === "trader") return text.decision?.trim() ?? "";
-  if (role === "portfolio") return text.risk?.trim() ?? "";
-  if (role === "risk") return Object.entries(signal.agents.risk_votes).map(([name, vote]) => `${name} ${vote}`).join(" · ");
-  return "";
-}
-
-function formatPrice(value: number): string {
-  if (value >= 100) return value.toFixed(2);
-  if (value >= 1) return value.toFixed(4);
-  return value.toFixed(5);
+  const text = signal.rationale[role] ?? "";
+  if (role === "aegis") return (text || signal.rationale.decision || "").trim();
+  return text.trim();
 }
 
 createRoot(document.getElementById("root")!).render(<App />);

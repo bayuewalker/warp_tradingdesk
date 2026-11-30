@@ -1,0 +1,11 @@
+# Known issues
+
+- GitHub Actions can fail in about two seconds with no runner steps because of the account billing lock. That is not a test failure. Local ruff, mypy, pytest, and the frontend checks are the gate for this pull request.
+- NVIDIA remains the primary route in config, and the fallback path is covered by tests. A live NVIDIA call is still unverified until `NVIDIA_API_KEY` is present outside this repo.
+- Paper performance is in R from stored outcomes. There is no persisted cash balance, so the desk does not show an account equity in currency.
+- Unrealised R exists only for an open paper fill that has both a stored entry and a stored candle. Otherwise the field is null.
+- The public desk and `/readyz` are unauthenticated on purpose. See `docs/security-findings.md`.
+- A Telegram send that succeeds and then crashes before the sent mark stays in `sending` and is not retried.
+- Non-USDT candle fetches still have a Twelve Data adapter in the worker. This phase does not require `TWELVEDATA_API_KEY` and does not add one. Symbols without a usable candle are skipped.
+- Oracle has no news provider. It is marked unavailable until a real news status is supplied.
+- `StubAgent` is still the local default. Production worker startup refuses it.

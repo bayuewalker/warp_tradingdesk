@@ -30,6 +30,10 @@ def main() -> None:
     sub.add_parser("verify-llm")
     args = parser.parse_args()
     settings = Settings()
+    if settings.app_env == "production" and args.command in {"seed", "dry-run-cycle"}:
+        from tradedesk.core.safety import enforce_worker
+
+        enforce_worker(settings)
     if args.command == "serve":
         uvicorn.run("tradedesk.api.main:app", host="0.0.0.0", port=8080, reload=False)
         return

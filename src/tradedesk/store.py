@@ -82,6 +82,14 @@ class Repository:
         self.session.flush()
         return added
 
+    def latest_close(self, symbol: str, timeframe: str) -> float | None:
+        row = self.session.scalar(
+            select(CandleRow)
+            .where(CandleRow.symbol == symbol, CandleRow.timeframe == timeframe)
+            .order_by(CandleRow.open_time.desc())
+        )
+        return None if row is None else row.close
+
     def candles(self, symbol: str, timeframe: str, as_of: datetime) -> list[Candle]:
         rows = self.session.scalars(
             select(CandleRow)
@@ -295,8 +303,11 @@ class Repository:
             .where(NotificationRow.id == row.id, NotificationRow.status == "pending")
             .values(status="sending")
         )
+        if (cursor.rowcount or 0) != 1:
+            return False
+        row.status = "sending"
         self.session.flush()
-        return (cursor.rowcount or 0) == 1
+        return True
 
     def mark_notification(self, row: NotificationRow, status: str, error: str | None = None, message_id: str | None = None) -> None:
         row.attempts += 1

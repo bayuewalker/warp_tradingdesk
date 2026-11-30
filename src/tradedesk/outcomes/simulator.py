@@ -246,9 +246,37 @@ def evaluate_edge(records: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _group(records: list[dict[str, Any]], key: str) -> list[dict[str, Any]]:
+    buckets: dict[str, list[float]] = {}
+    for row in records:
+        name = str(row.get(key, ""))
+        value = row.get("realised_r")
+        if not isinstance(value, float):
+            continue
+        buckets.setdefault(name, []).append(value)
+    grouped: list[dict[str, Any]] = []
+    for name, series in sorted(buckets.items()):
+        wins = sum(1 for item in series if item > 0)
+        grouped.append({
+            "name": name,
+            "count": len(series),
+            "average_r": expectancy(series),
+            "win_rate": (wins / len(series)) if series else 0.0,
+        })
+    return grouped
+
+
 def performance_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
-    values = [float(row["realised_r"]) for row in records if isinstance(row.get("realised_r"), float)]
+    closed = [row for row in records if isinstance(row.get("realised_r"), float)]
+    values = [float(row["realised_r"]) for row in closed]
     wins = sum(1 for value in values if value > 0)
+    ordered = sorted(closed, key=lambda row: str(row.get("at", "")))
+    equity = 0.0
+    curve: list[dict[str, Any]] = []
+    for row in ordered:
+        equity += float(row["realised_r"])
+        curve.append({"at": str(row.get("at", "")), "equity_r": round(equity, 4)})
+    unrealised = [float(row["unrealised_r"]) for row in records if isinstance(row.get("unrealised_r"), float)]
     return {
         "count": len(values),
         "win_rate": (wins / len(values)) if values else 0.0,
@@ -256,6 +284,21 @@ def performance_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
         "expectancy": expectancy(values),
         "profit_factor": profit_factor(values),
         "max_drawdown": max_drawdown(values),
+        "realised_r": round(sum(values), 4) if values else None,
+        "unrealised_r": round(sum(unrealised), 4) if unrealised else None,
+        "equity_curve": curve,
+        "by_symbol": _group(closed, "symbol"),
+        "by_timeframe": _group(closed, "timeframe"),
+        "trades": [
+            {
+                "symbol": str(row.get("symbol", "")),
+                "timeframe": str(row.get("timeframe", "")),
+                "realised_r": float(row["realised_r"]),
+                "close_reason": str(row.get("close_reason", "")),
+                "at": str(row.get("at", "")),
+            }
+            for row in ordered
+        ],
         "edge": evaluate_edge(records),
     }
 

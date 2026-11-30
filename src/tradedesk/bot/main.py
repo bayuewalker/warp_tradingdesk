@@ -14,6 +14,9 @@ from tradedesk.store import Repository, init_database
 
 def main() -> None:
     settings = Settings()
+    from tradedesk.core.safety import enforce_execution
+
+    enforce_execution(settings)
     if not settings.telegram_bot_token:
         raise SystemExit("TELEGRAM_BOT_TOKEN is not set. The bot process stays down until it is.")
     from aiogram import Bot, Dispatcher
