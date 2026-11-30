@@ -1,20 +1,30 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { apiLabel, deskSocketUrl, loadDesk, loadSignal, setPaused } from "./api";
+import { apiLabel, deskSocketUrl, loadDesk, loadSignal } from "./api";
 import { PriceChart } from "./Chart";
-import type { Candle, Desk, Market, Signal } from "./types";
+import { AgentRoom } from "./Room";
+import type { Candle, Candidate, Desk, Signal } from "./types";
 import { token } from "./types";
 import "./styles.css";
 
-type Page = "opportunities" | "screener" | "agents" | "performance" | "settings";
+const ROLES = [
+  { id: "technical", label: "TECHNICAL", color: "#00a8ff" },
+  { id: "news", label: "NEWS", color: "#2ee8c0" },
+  { id: "bull", label: "BULL", color: "#00d4aa" },
+  { id: "bear", label: "BEAR", color: "#a855f7" },
+  { id: "research", label: "RESEARCH", color: "#7eb6ff" },
+  { id: "trader", label: "TRADER", color: "#00a8ff" },
+  { id: "risk", label: "RISK", color: "#c084fc" },
+  { id: "portfolio", label: "PORTFOLIO", color: "#00d4aa" },
+] as const;
+
+const OPEN_STATUSES = new Set(["PUBLISHED", "HELD", "PENDING_ENTRY", "OPEN", "TP1_HIT"]);
 
 function App() {
-  const [page, setPage] = useState<Page>("opportunities");
   const [desk, setDesk] = useState<Desk | null>(null);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState("");
   const [candles, setCandles] = useState<Candle[]>([]);
-  const [market, setMarket] = useState<Market | "all">("all");
 
   useEffect(() => {
     let stop = false;
@@ -48,200 +58,237 @@ function App() {
   }, []);
 
   const signals = desk?.signals ?? [];
-  const visible = signals.filter((row) => market === "all" || row.market === market);
-  const current = visible.find((row) => row.short_id === selected) ?? visible.find((row) => row.symbol === "XAU/USD") ?? visible[0];
+  const current = signals.find((row) => row.short_id === selected) ?? signals.find((row) => row.symbol === "XAU/USD") ?? signals[0];
 
   useEffect(() => {
-    if (!current) return;
-    setSelected(current.short_id);
+    if (!current) {
+      setCandles([]);
+      return;
+    }
+    let stop = false;
     loadSignal(current.short_id)
-      .then((detail) => setCandles(detail.candles))
-      .catch(() => setCandles([]));
+      .then((detail) => {
+        if (!stop) setCandles(Array.isArray(detail.candles) ? detail.candles : []);
+      })
+      .catch(() => {
+        if (!stop) setCandles([]);
+      });
+    return () => {
+      stop = true;
+    };
   }, [current?.short_id]);
 
+  const offline = desk === null;
+  const ticks = desk ? tickerRows(desk) : [];
+  const open = signals.filter((row) => OPEN_STATUSES.has(row.status));
+  const closed = signals.filter((row) => !OPEN_STATUSES.has(row.status));
+
   return (
-    <div className="app">
-      <header id="nav">
-        <div className="nav-row">
-          <div className="nav-logo">
-            <span className="nav-logo-mark" aria-hidden="true">
-              <svg viewBox="0 0 16 16"><path d="M3 4 L8 12 L13 4" /></svg>
-            </span>
-            WARP<em>DESK</em>
-          </div>
-          <nav className="nav-links">
-            {(["opportunities", "screener", "agents", "performance", "settings"] as Page[]).map((item) => (
-              <button key={item} className={page === item ? "active" : ""} onClick={() => setPage(item)}>
-                {item}
-              </button>
-            ))}
-          </nav>
-          <span className={desk?.paused ? "status-tag held" : "status-tag"}>
-            <span className="status-dot" />
-            read only
-            <span className="div" />
-            {desk?.paused ? "held" : apiLabel()}
-          </span>
-        </div>
+    <div className="shell">
+      <header className="topbar">
+        <div className="brand">WARP<em>DESK</em></div>
+        <span className="pill">read only</span>
+        <span className="pill quiet">{offline ? "unset" : apiLabel()}</span>
+        {desk?.paused ? <span className="pill held">held</span> : null}
       </header>
-      <div className="wrap">
       {error ? <p className="banner">{error}</p> : null}
-      {page === "opportunities" && desk ? (
-        <main className="desk">
-          <section className="panel">
-            <p className="eyebrow">// opportunities</p>
-            <div className="tabs">
-              {(["all", "gold", "forex", "crypto"] as const).map((item) => (
-                <button key={item} className={market === item ? "active" : ""} onClick={() => setMarket(item)}>{item}</button>
-              ))}
-            </div>
-            {visible.map((row) => (
-              <SignalButton key={row.short_id} row={row} active={row.short_id === current?.short_id} onPick={setSelected} />
-            ))}
-            {visible.length === 0 ? <p className="muted">No signals in this market.</p> : null}
-          </section>
-          {current ? (
+      <section className="ticker" aria-label="Screened symbols">
+        {offline ? <p className="empty">No feed connected.</p> : null}
+        {!offline && ticks.length === 0 ? <p className="empty">No screened symbols yet.</p> : null}
+        {ticks.map((tick) => (
+          <button
+            key={tick.key}
+            className={current?.short_id === tick.key ? "tick active" : "tick"}
+            onClick={() => tick.signalId && setSelected(tick.signalId)}
+          >
+            <strong>{tick.symbol}</strong>
+            <span>{tick.text}</span>
+          </button>
+        ))}
+      </section>
+      <section className="roles" aria-label="Agent status">
+        {ROLES.map((role) => {
+          const report = current ? roleReport(current, role.id) : "";
+          return (
+            <article className="role" key={role.id}>
+              <header>
+                <span>{role.label}</span>
+                <small>{offline ? "not connected" : report ? "report" : "no report"}</small>
+              </header>
+              <p>{offline ? "Waiting for the desk API." : report || "No report on the selected signal."}</p>
+            </article>
+          );
+        })}
+      </section>
+      {!offline && desk && desk.agents.length === 0 ? <p className="empty">No agent runs yet.</p> : null}
+      {!offline && desk && desk.agents.length > 0 ? (
+        <ul className="runs">
+          {desk.agents.map((run) => (
+            <li key={run.id}>
+              {run.id.slice(0, 8)} · {run.mode} · {run.status} · {run.model_path} · {run.tokens} tokens
+              {run.error ? ` · ${run.error}` : ""}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <AgentRoom
+        roles={ROLES.map((role) => ({
+          ...role,
+          reported: Boolean(current && roleReport(current, role.id)),
+        }))}
+        chart={
+          current && candles.length > 0 ? (
             <>
-              <section className="panel">
-                <p className="eyebrow">// chart</p>
-                <h2>{current.symbol} {current.timeframe}</h2>
-                <PriceChart signal={current} candles={candles} />
-                <p className="note">Entry, stop, and targets are reference levels from the data feed. This desk cannot place an order.</p>
-              </section>
-              <Rationale signal={current} />
+              <p className="monitor-label">{current.symbol} {current.timeframe}</p>
+              <PriceChart signal={current} candles={candles} />
             </>
           ) : (
-            <section className="panel"><p className="muted">No published signals yet.</p></section>
-          )}
-        </main>
-      ) : null}
-      {page === "screener" && desk ? <Screener desk={desk} /> : null}
-      {page === "agents" && desk ? <Agents desk={desk} /> : null}
-      {page === "performance" && desk ? <Performance desk={desk} /> : null}
-      {page === "settings" && desk ? <Settings desk={desk} onChange={setDesk} /> : null}
-      </div>
+            <p className="empty">{monitorEmpty(offline, current, candles.length)}</p>
+          )
+        }
+      />
+      <section className="panel">
+        <h2>Paper outcomes</h2>
+        {offline || !desk ? <p className="empty">No feed connected.</p> : <PaperOutcomes desk={desk} />}
+      </section>
+      <section className="panel">
+        <h2>AI analysis</h2>
+        {offline ? <p className="empty">No feed connected.</p> : <Analysis signal={current} />}
+      </section>
+      <section className="panel">
+        <h2>Rules</h2>
+        {offline || !desk ? <p className="empty">No feed connected.</p> : <Rules desk={desk} />}
+      </section>
+      <section className="panel">
+        <h2>Positions {offline ? "" : `· ${signals.length}`}</h2>
+        {offline ? <p className="empty">No feed connected.</p> : <Positions open={open} closed={closed} onPick={setSelected} selected={current?.short_id ?? ""} />}
+      </section>
+      <p className="foot">Reference levels from the desk API. This page cannot place an order.</p>
     </div>
   );
+}
+
+function PaperOutcomes({ desk }: { desk: Desk }) {
+  const stats = desk.performance;
+  const edge = stats.edge;
+  const minimum = edge.thresholds.min_closed;
+  return (
+    <>
+      {stats.count === 0 ? <p className="empty">No closed paper outcomes yet.</p> : (
+        <div className="stats">
+          <p>Closed {stats.count}</p>
+          <p>Win rate {(stats.win_rate * 100).toFixed(1)}%</p>
+          <p>Expectancy {stats.expectancy.toFixed(2)}R</p>
+          <p>Profit factor {stats.profit_factor.toFixed(2)}</p>
+          <p>Max drawdown {stats.max_drawdown.toFixed(2)}R</p>
+        </div>
+      )}
+      <p className="muted">Edge {edge.pass ? "pass" : "not passed"} · closed {edge.closed}{typeof minimum === "number" ? ` / ${minimum}` : ""}</p>
+      {edge.reasons.length > 0 ? <p className="muted">{edge.reasons.join(", ")}</p> : null}
+    </>
+  );
+}
+
+function Analysis({ signal }: { signal: Signal | undefined }) {
+  if (!signal) return <p className="empty">No setup analysed yet.</p>;
+  const notes = Object.entries(signal.rationale).filter(([, value]) => value.trim());
+  return (
+    <>
+      <p className="muted">{signal.symbol} {signal.timeframe} · {signal.direction} · confidence {signal.confidence} · prefilter {signal.prefilter.score.toFixed(1)} · {signal.agents.model_path}</p>
+      {notes.length === 0 ? <p className="empty">No setup analysed yet.</p> : notes.map(([key, value]) => (
+        <p key={key}><strong>{key}.</strong> {value}</p>
+      ))}
+    </>
+  );
+}
+
+function Rules({ desk }: { desk: Desk }) {
+  const edge = desk.performance.edge;
+  const rows = Object.entries(edge.thresholds);
+  if (rows.length === 0) return <p className="empty">No rule thresholds on this desk.</p>;
+  return (
+    <ul className="rules">
+      {rows.map(([key, value]) => (
+        <li key={key}><span>{key}</span><span>{value}</span></li>
+      ))}
+    </ul>
+  );
+}
+
+function Positions({ open, closed, onPick, selected }: { open: Signal[]; closed: Signal[]; onPick: (id: string) => void; selected: string }) {
+  if (open.length === 0 && closed.length === 0) {
+    return <p className="empty">No published signals yet.</p>;
+  }
+  return (
+    <>
+      <h3>Open · {open.length}</h3>
+      {open.length === 0 ? <p className="empty">No open signals.</p> : open.map((row) => <PositionRow key={row.short_id} row={row} active={row.short_id === selected} onPick={onPick} />)}
+      <h3>Closed · {closed.length}</h3>
+      {closed.length === 0 ? <p className="empty">No closed signals yet.</p> : closed.map((row) => <PositionRow key={row.short_id} row={row} active={row.short_id === selected} onPick={onPick} />)}
+    </>
+  );
+}
+
+function PositionRow({ row, active, onPick }: { row: Signal; active: boolean; onPick: (id: string) => void }) {
+  return (
+    <button className={active ? "position active" : "position"} onClick={() => onPick(row.short_id)}>
+      <strong className={row.direction === "LONG" ? "long" : "short"}>{row.direction} {row.symbol}</strong>
+      <span>{row.timeframe} · {row.status} · {row.entry.type} {formatPrice(row.entry.price)}</span>
+      <span>Stop {formatPrice(row.stop_loss)} · {row.take_profit.map((target) => `${formatPrice(target.price)} (${target.r}R)`).join(" · ")}</span>
+    </button>
+  );
+}
+
+function monitorEmpty(offline: boolean, signal: Signal | undefined, candleCount: number): string {
+  if (offline) return "No feed connected.";
+  if (!signal) return "No published signal.";
+  if (candleCount === 0) return `No candles for ${signal.symbol} ${signal.timeframe}.`;
+  return "";
+}
+
+function tickerRows(desk: Desk): { key: string; signalId: string; symbol: string; text: string }[] {
+  const fromSignals = desk.signals.map((row) => ({
+    key: row.short_id,
+    signalId: row.short_id,
+    symbol: row.symbol,
+    text: `${row.direction} ${formatPrice(row.reference_price)}`,
+  }));
+  const seen = new Set(desk.signals.map((row) => row.symbol));
+  const fromScreen = desk.screener.candidates
+    .filter((row) => !seen.has(row.symbol))
+    .map((row) => ({
+      key: `screen-${row.symbol}`,
+      signalId: "",
+      symbol: row.symbol,
+      text: candidateText(row),
+    }));
+  return [...fromSignals, ...fromScreen];
+}
+
+function candidateText(row: Candidate): string {
+  const parts = [row.direction, `score ${row.score.toFixed(1)}`].filter((part): part is string => Boolean(part));
+  return parts.join(" · ");
+}
+
+function roleReport(signal: Signal, role: string): string {
+  const text = signal.rationale;
+  if (role === "technical") return text.technical?.trim() ?? "";
+  if (role === "news") return text.news?.trim() ?? "";
+  if (role === "bull") return text.bull?.trim() ?? "";
+  if (role === "bear") return text.bear?.trim() ?? "";
+  if (role === "research") return text.research?.trim() ?? "";
+  if (role === "trader") return text.decision?.trim() ?? "";
+  if (role === "portfolio") return text.risk?.trim() ?? "";
+  if (role === "risk") {
+    return Object.entries(signal.agents.risk_votes).map(([name, vote]) => `${name} ${vote}`).join(" · ");
+  }
+  return "";
 }
 
 function formatPrice(value: number): string {
   if (value >= 100) return value.toFixed(2);
   if (value >= 1) return value.toFixed(4);
   return value.toFixed(5);
-}
-
-function SignalButton({ row, active, onPick }: { row: Signal; active: boolean; onPick: (id: string) => void }) {
-  return (
-    <button className={active ? "card active" : "card"} onClick={() => onPick(row.short_id)}>
-      <strong className={row.direction === "LONG" ? "long" : "short"}>{row.direction} {row.symbol}</strong>
-      <small>{row.timeframe} · confidence {row.confidence} · R:R {row.risk_reward} · {row.status}</small>
-    </button>
-  );
-}
-
-function Rationale({ signal }: { signal: Signal }) {
-  const votes = signal.agents.risk_votes;
-  return (
-    <aside className="panel">
-      <p className="eyebrow">// rationale</p>
-      <h2>#{signal.short_id}</h2>
-      <p>{signal.direction} {signal.entry.type} {formatPrice(signal.entry.price)}</p>
-      <p>Stop {formatPrice(signal.stop_loss)}</p>
-      {signal.take_profit.map((target) => (
-        <p key={target.price}>Target {formatPrice(target.price)} ({target.r}R)</p>
-      ))}
-      <p className="muted">model {signal.agents.model_path} · prefilter {signal.prefilter.score}</p>
-      {Object.entries(signal.rationale).map(([key, value]) => (
-        <p key={key}><strong>{key}.</strong> {value}</p>
-      ))}
-      <p className="muted">votes {Object.entries(votes).map(([name, vote]) => `${name} ${vote}`).join(", ")}</p>
-    </aside>
-  );
-}
-
-function Screener({ desk }: { desk: Desk }) {
-  const [market, setMarket] = useState<Market>("gold");
-  const rows = desk.screener.candidates.filter((row) => row.market === market);
-  return (
-    <section className="page">
-      <p className="eyebrow">// screener</p>
-      <div className="tabs">
-        {(["gold", "forex", "crypto"] as Market[]).map((item) => (
-          <button key={item} className={market === item ? "active" : ""} onClick={() => setMarket(item)}>{item}</button>
-        ))}
-      </div>
-      <table>
-        <thead><tr><th>Symbol</th><th>Bias</th><th>Score</th><th>Selected</th></tr></thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.symbol}><td>{row.symbol}</td><td>{row.direction ?? "—"}</td><td>{row.score.toFixed(1)}</td><td>{row.selected ? "yes" : ""}</td></tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
-  );
-}
-
-function Agents({ desk }: { desk: Desk }) {
-  return (
-    <section className="page">
-      <p className="eyebrow">// agents</p>
-      <table>
-        <thead><tr><th>Run</th><th>Mode</th><th>Path</th><th>Status</th><th>Tokens</th></tr></thead>
-        <tbody>
-          {desk.agents.map((row) => (
-            <tr key={row.id}><td>{row.id.slice(0, 8)}</td><td>{row.mode}</td><td>{row.model_path}</td><td>{row.status}</td><td>{row.tokens}</td></tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="note">The model proposes a setup. The validator decides whether it can be published. Neither can send an order.</p>
-    </section>
-  );
-}
-
-function Performance({ desk }: { desk: Desk }) {
-  const stats = desk.performance;
-  const edge = stats.edge;
-  return (
-    <section className="page">
-      <p className="eyebrow">// performance</p>
-      <p>Closed {stats.count} · win rate {(stats.win_rate * 100).toFixed(1)}% · expectancy {stats.expectancy.toFixed(2)}R</p>
-      <p>Profit factor {stats.profit_factor.toFixed(2)} · max drawdown {stats.max_drawdown.toFixed(2)}R</p>
-      <p>Edge gate {edge.pass ? "pass" : "not passed"} · sample {edge.closed} / {edge.thresholds.min_closed}</p>
-      {edge.reasons.length ? <p className="muted">Reasons: {edge.reasons.join(", ")}</p> : null}
-      <p className="note">These thresholds were registered before the soak. Confidence is a rank, not a win probability.</p>
-    </section>
-  );
-}
-
-function Settings({ desk, onChange }: { desk: Desk; onChange: (desk: Desk) => void }) {
-  const [message, setMessage] = useState("");
-  const toggle = async () => {
-    try {
-      await setPaused(!desk.paused);
-      const next = await loadDesk();
-      onChange(next);
-      setMessage(next.paused ? "Publication is paused. Cycles still run." : "Publication resumed.");
-    } catch (reason: unknown) {
-      setMessage(reason instanceof Error ? reason.message : "pause unavailable");
-    }
-  };
-  if (!token) {
-    return (
-      <section className="page">
-        <p className="eyebrow">// settings</p>
-        <p className="note">This public desk only reads published levels. Pause and resume stay on the operator API.</p>
-      </section>
-    );
-  }
-  return (
-    <section className="page">
-      <p className="eyebrow">// settings</p>
-      <button className="action" onClick={() => void toggle()}>{desk.paused ? "Resume publication" : "Pause publication"}</button>
-      <p>{message}</p>
-      <p className="note">Pause stores new signals as HELD. It does not cancel a broker order, because this build does not place one.</p>
-    </section>
-  );
 }
 
 createRoot(document.getElementById("root")!).render(<App />);
