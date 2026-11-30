@@ -19,11 +19,11 @@ cd frontend && PAGES_BASE=/warp_tradingdesk/ npm run build
 | --- | --- |
 | ruff | Passed |
 | mypy | Passed, 57 source files |
-| pytest | 32 passed. One Starlette deprecation warning from FastAPI's test client |
+| pytest | 33 passed. One Starlette deprecation warning from FastAPI's test client |
 | frontend `npm test` | 2 passed |
 | frontend `tsc --noEmit` | Passed |
 | frontend production build | Passed |
 
-The new tests cover production startup refusal of `StubAgent`, the paper-only execution flags, NVIDIA primary selection, OpenRouter fallback on timeout and malformed JSON, Sentinel policy-change rejection, validator rejection of an Aegis-approved proposal, performance math from supplied closes only, a single Telegram send after a failed attempt, public and private routes, and provider failures recorded on the specialist steps.
+The new tests cover production startup refusal of `StubAgent`, the paper-only execution flags, NVIDIA primary selection, OpenRouter fallback on timeout and malformed JSON, Sentinel policy-change rejection, validator rejection of an Aegis-approved proposal, performance math from supplied closes only, an open TP1 whose booked R is included in the realised total and excluded from closed-trade stats, a single Telegram send after a failed attempt, public and private routes, and provider failures recorded on the specialist steps.
 
 GitHub Actions may still fail in about two seconds from the account billing lock. That is not a code failure.

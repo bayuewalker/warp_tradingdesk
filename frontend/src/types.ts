@@ -53,6 +53,7 @@ export type Desk = {
     profit_factor: number;
     max_drawdown: number;
     realised_r: number | null;
+    partial_realised_r: number | null;
     unrealised_r: number | null;
     equity_curve: { at: string; equity_r: number }[];
     by_symbol: { name: string; count: number; average_r: number; win_rate: number }[];

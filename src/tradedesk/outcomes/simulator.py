@@ -278,6 +278,10 @@ def performance_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
         equity += float(row["realised_r"])
         curve.append({"at": str(row["at"]), "equity_r": round(equity, 4)})
     unrealised = [float(row["unrealised_r"]) for row in records if isinstance(row.get("unrealised_r"), float)]
+    partial = [float(row["partial_realised_r"]) for row in records if isinstance(row.get("partial_realised_r"), float)]
+    closed_total = round(sum(values), 4) if values else None
+    partial_total = round(sum(partial), 4) if partial else None
+    booked = [item for item in (closed_total, partial_total) if item is not None]
     return {
         "count": len(values),
         "win_rate": (wins / len(values)) if values else 0.0,
@@ -285,7 +289,8 @@ def performance_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
         "expectancy": expectancy(values),
         "profit_factor": profit_factor(values),
         "max_drawdown": max_drawdown([float(row["realised_r"]) for row in sequence]),
-        "realised_r": round(sum(values), 4) if values else None,
+        "realised_r": round(sum(booked), 4) if booked else None,
+        "partial_realised_r": partial_total,
         "unrealised_r": round(sum(unrealised), 4) if unrealised else None,
         "equity_curve": curve,
         "by_symbol": _group(closed, "symbol"),

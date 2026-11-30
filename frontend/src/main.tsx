@@ -298,13 +298,16 @@ function EquityCurve({ desk, offline }: { desk: Desk | null; offline: boolean })
 }
 
 function Breakdown({ desk, offline }: { desk: Desk | null; offline: boolean }) {
-  if (offline || !desk || desk.performance.count === 0) return null;
+  if (offline || !desk) return null;
   const performance = desk.performance;
+  const hasOpen = performance.partial_realised_r != null || performance.unrealised_r != null;
+  if (performance.count === 0 && !hasOpen) return null;
   return (
     <div className="breakdown">
-      <span>Profit factor {performance.profit_factor.toFixed(2)}</span>
-      <span>Average {formatR(performance.average_r)}</span>
+      {performance.count > 0 && <span>Profit factor {performance.profit_factor.toFixed(2)}</span>}
+      {performance.count > 0 && <span>Average {formatR(performance.average_r)}</span>}
       <span>Realised {performance.realised_r === null ? "—" : formatR(performance.realised_r)}</span>
+      <span>Partial {performance.partial_realised_r == null ? "—" : formatR(performance.partial_realised_r)}</span>
       <span>Unrealised {performance.unrealised_r === null ? "—" : formatR(performance.unrealised_r)}</span>
       {performance.by_symbol.map((row) => <span key={row.name}>{row.name} {row.count} · {formatR(row.average_r)}</span>)}
       {performance.by_timeframe.map((row) => <span key={`tf-${row.name}`}>{row.name} {row.count} · {formatPercent(row.win_rate)}</span>)}

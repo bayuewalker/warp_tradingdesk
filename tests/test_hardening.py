@@ -149,6 +149,7 @@ def test_performance_uses_only_supplied_closes() -> None:
     ])
     assert summary["count"] == 3
     assert summary["realised_r"] == 1.0
+    assert summary["partial_realised_r"] is None
     assert summary["unrealised_r"] is None
     assert [point["equity_r"] for point in summary["equity_curve"]] == [1.5, 0.5, 1.0]
     assert summary["by_symbol"][1]["name"] == "XAU/USD"
@@ -286,13 +287,86 @@ def test_equity_curve_follows_close_time_and_runs_are_newest_first() -> None:
     repo.session.flush()
     payload = performance_payload(repo)
     open_row = next(item for item in payload["records"] if isinstance(item, dict) and item.get("symbol") == "XAU/USD")
+    assert open_row["partial_realised_r"] == 1.0
     assert open_row["unrealised_r"] == 1.0
+    assert payload["count"] == 1
+    assert payload["realised_r"] == 2.0
+    assert payload["partial_realised_r"] == 1.0
+    assert [trade["symbol"] for trade in payload["trades"]] == ["EUR/USD"]
 
     early = datetime(2026, 1, 1, tzinfo=UTC)
     later = datetime(2026, 1, 3, tzinfo=UTC)
     repo.add_agent_run("c1", "full", "ok", early, 1, 0, 0, "primary", {"steps": [{"agent": "VANTAGE", "status": "completed"}]}, None)
     newest = repo.add_agent_run("c2", "full", "ok", later, 1, 0, 0, "primary", {"steps": [{"agent": "AEGIS", "status": "failed"}]}, None)
     assert repo.runs()[0].id == newest.id
+
+
+def test_open_tp1_keeps_partial_realised_out_of_closed_totals() -> None:
+    from datetime import UTC, datetime
+
+    from tradedesk.api.read_model import performance_payload
+    from tradedesk.core.schemas import Candle, Entry, SignalDraft, TakeProfit, new_id, short_id_from
+
+    _engine, factory = init_database("sqlite:///:memory:")
+    repo = Repository(factory())
+    created = datetime(2026, 2, 1, tzinfo=UTC)
+    signal_id = new_id()
+    repo.insert_signal(SignalDraft(
+        signal_id=signal_id,
+        short_id=short_id_from(signal_id),
+        created_at=created,
+        symbol="XAU/USD",
+        timeframe="1H",
+        direction="LONG",
+        signal_bar_time=created,
+        reference_price=100,
+        atr=2,
+        entry=Entry(type="MARKET", price=100),
+        stop_loss=98,
+        take_profit=[TakeProfit(price=104, r=2)],
+        risk_reward=2,
+        confidence=80,
+        prefilter_score=70,
+        prefilter_version="test",
+        agent_mode="full",
+        model_path="primary",
+        risk_votes={"exposure": "agree"},
+        flags={},
+        rationale={},
+        status="PUBLISHED",
+    ), "cycle", "private", "not an order")
+    row = next(item for item in repo.signals() if item.symbol == "XAU/USD")
+    repo.transition(row, "TP1_HIT", "tracker", created, {})
+    repo.save_outcome(row.id, "TP1_HIT", None, 0.1, [{"price": 104, "share": 0.5, "reason": "TP1"}], created, 100)
+    repo.session.flush()
+    booked = performance_payload(repo)
+    assert booked["count"] == 0
+    assert booked["realised_r"] == 0.9
+    assert booked["partial_realised_r"] == 0.9
+    assert booked["unrealised_r"] is None
+    assert booked["equity_curve"] == []
+    assert booked["trades"] == []
+
+    repo.upsert_candles([
+        Candle(symbol="XAU/USD", timeframe="1H", open_time=created, open=100, high=104, low=100, close=104, volume=1, source="test"),
+    ])
+    marked = performance_payload(repo)
+    assert marked["realised_r"] == 0.9
+    assert marked["partial_realised_r"] == 0.9
+    assert marked["unrealised_r"] == 1.0
+    assert marked["count"] == 0
+    assert marked["equity_curve"] == []
+
+    closed_at = datetime(2026, 2, 2, tzinfo=UTC)
+    repo.transition(row, "CLOSED_TP", "tracker", closed_at, {})
+    repo.save_outcome(row.id, "CLOSED_TP", 1.4, 0.1, [{"price": 104, "share": 0.5, "reason": "TP1"}], closed_at, 100)
+    repo.session.flush()
+    closed = performance_payload(repo)
+    assert closed["count"] == 1
+    assert closed["realised_r"] == 1.4
+    assert closed["partial_realised_r"] is None
+    assert closed["unrealised_r"] is None
+    assert closed["equity_curve"][0]["equity_r"] == 1.4
 
 
 def test_required_worker_must_have_a_fresh_heartbeat() -> None:

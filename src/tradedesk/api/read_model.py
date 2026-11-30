@@ -90,10 +90,13 @@ def performance_payload(repo: Repository) -> dict[str, object]:
             closed = repo.closed_at(signal.id)
             if closed is not None:
                 record["at"] = closed.isoformat()
+        partial = _partial_realised(signal, outcome.entry_fill_price, outcome.realised_r, outcome.exit_legs, outcome.cost_r)
+        if partial is not None:
+            record["partial_realised_r"] = partial
         mark = _unrealised(repo, signal, outcome.entry_fill_price, outcome.realised_r, outcome.exit_legs)
         if mark is not None:
             record["unrealised_r"] = mark
-        if outcome.realised_r is not None or mark is not None:
+        if outcome.realised_r is not None or partial is not None or mark is not None:
             records.append(record)
     summary = performance_summary(records)
     summary["records"] = records
@@ -122,6 +125,30 @@ def _remaining_share(status: str, legs: object) -> float:
     if remaining <= 0 or remaining > 1:
         return 0.5
     return remaining
+
+
+def _partial_realised(signal: SignalRow, fill: float | None, realised: float | None, legs: object, cost: float) -> float | None:
+    """Booked exit-leg R for an open TP1, net of the stored cost. Fully closed outcomes stay on realised_r."""
+    if realised is not None or fill is None or signal.status != "TP1_HIT" or not isinstance(legs, list):
+        return None
+    risk = abs(fill - signal.stop_loss)
+    if risk <= 0:
+        return None
+    booked = 0.0
+    found = False
+    for leg in legs:
+        if not isinstance(leg, dict):
+            continue
+        price = leg.get("price")
+        share = leg.get("share")
+        if not isinstance(price, int | float) or not isinstance(share, int | float):
+            continue
+        signed = (float(price) - fill) if signal.direction == "LONG" else (fill - float(price))
+        booked += float(share) * signed / risk
+        found = True
+    if not found:
+        return None
+    return round(booked - cost, 4)
 
 
 def _unrealised(repo: Repository, signal: SignalRow, fill: float | None, realised: float | None, legs: object) -> float | None:
