@@ -255,9 +255,9 @@ function workstation(
     ctx.stroke();
     ctx.restore();
   }
-  if (role.id === "portfolio") executive(ctx, x, y, scale, bob);
-  else if (role.id === "risk") vault(ctx, x, y, scale, bob);
-  else if (role.id === "news") crawler(ctx, x, y, scale, bob);
+  if (role.id === "commander") executive(ctx, x, y, scale, bob);
+  else if (role.id === "sentinel") vault(ctx, x, y, scale, bob);
+  else if (role.id === "oracle") crawler(ctx, x, y, scale, bob);
   else standard(ctx, role, x, y, scale, frame, bob);
   label(ctx, role, x, y, scale);
 }

@@ -7,14 +7,13 @@ import { token } from "./types";
 import "./styles.css";
 
 const ROLES = [
-  { id: "technical", name: "TECHNICAL", title: "Technical analyst", badge: "Analyst", task: "Reads the indicator snapshot and recent candles, proposes structure and levels.", color: "#22d3ee", rx: 0.22, ry: 0.43 },
-  { id: "news", name: "NEWS", title: "News analyst", badge: "Analyst", task: "Summarises headlines and macro context for the symbol. On when news is available.", color: "#c084fc", rx: 0.83, ry: 0.86 },
-  { id: "bull", name: "BULL", title: "Bull researcher", badge: "Debate", task: "Argues the bull side of the analyst reports. One debate round.", color: "#34d399", rx: 0.5, ry: 0.43 },
-  { id: "bear", name: "BEAR", title: "Bear researcher", badge: "Debate", task: "Argues the bear side of the analyst reports. One debate round.", color: "#fb7185", rx: 0.78, ry: 0.42 },
-  { id: "research", name: "RESEARCH", title: "Research manager", badge: "Manager", task: "Resolves the debate into a plan.", color: "#60a5fa", rx: 0.22, ry: 0.67 },
-  { id: "trader", name: "TRADER", title: "Trader", badge: "Trader", task: "Produces direction, entry, stop, and targets as structured JSON.", color: "#fbbf24", rx: 0.5, ry: 0.67 },
-  { id: "risk", name: "RISK", title: "Risk debaters", badge: "Stances", task: "Challenges the trade from the aggressive, neutral, and conservative stances.", color: "#f472b6", rx: 0.16, ry: 0.86 },
-  { id: "portfolio", name: "PORTFOLIO", title: "Portfolio manager", badge: "Manager", task: "Final approve or reject, with the stance tally.", color: "#f59e0b", rx: 0.78, ry: 0.67 },
+  { id: "commander", name: "COMMANDER", title: "Commander", badge: "Run", task: "Creates the analysis run, schedules the specialists, enforces deadlines, and records state.", color: "#fbbf24", rx: 0.78, ry: 0.67 },
+  { id: "vantage", name: "VANTAGE", title: "Vantage", badge: "Regime", task: "Reads market regime and directional bias, and writes a context summary.", color: "#22d3ee", rx: 0.22, ry: 0.43 },
+  { id: "atlas", name: "ATLAS", title: "Atlas", badge: "Structure", task: "Reads technical structure, liquidity, and fair-value gaps, and proposes entry and invalidation candidates.", color: "#60a5fa", rx: 0.5, ry: 0.43 },
+  { id: "oracle", name: "ORACLE", title: "Oracle", badge: "Context", task: "Summarises macro and news context and event risk, with source timestamps.", color: "#c084fc", rx: 0.83, ry: 0.86 },
+  { id: "quant", name: "QUANT", title: "Quant", badge: "Stats", task: "Reports risk-to-reward, statistical context, sample size, and uncertainty. Confidence is not a win probability.", color: "#34d399", rx: 0.22, ry: 0.67 },
+  { id: "sentinel", name: "SENTINEL", title: "Sentinel", badge: "Risk", task: "Checks exposure, spread, volatility, and invalidation. Does not change risk policy.", color: "#fb7185", rx: 0.16, ry: 0.86 },
+  { id: "aegis", name: "AEGIS", title: "Aegis", badge: "Decision", task: "Checks consistency across the specialists and writes the final recommendation. Does not override the risk engine.", color: "#f59e0b", rx: 0.5, ry: 0.67 },
 ] as const;
 
 const PENDING = new Set(["PUBLISHED", "HELD", "PENDING_ENTRY"]);
@@ -87,9 +86,9 @@ function App() {
   const closed = signals.filter((row) => row.status.startsWith("CLOSED"));
   const ended = signals.filter((row) => ENDED.has(row.status));
   const role = ROLES.find((item) => item.id === selectedRole);
-  const report = current && role ? roleReport(current, role.id) : "";
-  const ticks = desk ? tickerRows(desk) : [];
   const latestRun = desk?.agents[0];
+  const report = role?.id === "commander" ? commanderReport(latestRun) : current && role ? roleReport(current, role.id) : "";
+  const ticks = desk ? tickerRows(desk) : [];
 
   return (
     <>
@@ -103,8 +102,8 @@ function App() {
               </svg>
             </div>
             <div className="brand-copy">
-              <h1><span className="short-name">WARP DESK</span><span className="long-name">WARP TRADING DESK</span></h1>
-              <p className="sub">Read only{offline ? "" : ` · ${apiLabel()}`}</p>
+              <h1><span className="short-name">W.A.R.P</span><span className="long-name">W.A.R.P DESK</span></h1>
+              <p className="sub">Paper · read only{offline ? "" : ` · ${apiLabel()}`}</p>
             </div>
           </div>
           <div className="head-actions">
@@ -146,10 +145,10 @@ function App() {
       <main className="page">
         {error ? <p className="banner">{error}</p> : null}
         <section>
-          <div className="section-label"><span>Agent graph</span><span>Fundamentals and sentiment off</span></div>
+          <div className="section-label"><span>AI agent room</span><span>Paper mode</span></div>
           <div className="agents">
             {ROLES.map((item) => {
-              const text = current ? roleReport(current, item.id) : "";
+              const text = item.id === "commander" ? commanderReport(latestRun) : current ? roleReport(current, item.id) : "";
               return (
                 <button key={item.id} className={selectedRole === item.id ? "agent active" : "agent"} style={{ borderLeftColor: item.color }} onClick={() => setSelectedRole(item.id)}>
                   <header>
@@ -159,7 +158,7 @@ function App() {
                     </span>
                   </header>
                   <div className="row">
-                    <span>{seatStatus(item.id, offline, current, text)}</span>
+                    <span>{seatStatus(item.id, offline, text, latestRun, current)}</span>
                     <span className="tag" style={{ color: item.color, borderColor: item.color }}>{item.badge}</span>
                   </div>
                   <p>{item.task}</p>
@@ -170,7 +169,7 @@ function App() {
         </section>
         <section className="floor">
           <div className="floor-head">
-            <strong><span className="floor-short">FLOOR // HQ-01</span><span className="floor-long">VIRTUAL TRADING FLOOR // HQ-01</span></strong>
+            <strong><span className="floor-short">AGENT ROOM</span><span className="floor-long">AI AGENT ROOM</span></strong>
             <span className={offline ? "empty" : "long"}>{offline ? "NO FEED" : `${open.length} OPEN`}</span>
           </div>
           <div className="floor-stage">
@@ -192,7 +191,7 @@ function App() {
               </div>
             ) : null}
           </div>
-          <div className="legend">TECHNICAL → NEWS → BULL → BEAR → RESEARCH → TRADER → RISK STANCES → PORTFOLIO</div>
+          <div className="legend">COMMANDER → VANTAGE → ATLAS → ORACLE → QUANT → SENTINEL → AEGIS</div>
         </section>
         <div className="split">
           <section className="card">
@@ -343,9 +342,15 @@ function logLines(desk: Desk): { id: string; label: string; text: string }[] {
   return [...runs, ...signals];
 }
 
-function seatStatus(role: string, offline: boolean, signal: Signal | undefined, report: string): string {
+function commanderReport(run: Desk["agents"][number] | undefined): string {
+  if (!run) return "";
+  return [run.mode, run.status, run.model_path, `${run.tokens} tokens`, run.error].filter((part) => part !== null && part !== "").join(" · ");
+}
+
+function seatStatus(role: string, offline: boolean, report: string, run: Desk["agents"][number] | undefined, signal: Signal | undefined): string {
   if (offline) return "OFFLINE";
-  if (role === "news" && signal?.flags.news_status === "unavailable" && !report) return "NO NEWS";
+  if (role === "commander" && run?.status) return run.status.toUpperCase();
+  if (role === "oracle" && signal?.flags.news_status === "unavailable" && !report) return "NO NEWS";
   return report ? "REPORT" : "IDLE";
 }
 
