@@ -73,7 +73,7 @@ Forex and gold do not publish across the weekend gap. Crypto runs all week. A ma
 
 ## Agents
 
-Roles follow TradingAgents: technical analyst, news analyst, one bull/bear round, research manager, trader, three risk stances, portfolio manager. Fundamentals and social sentiment are off. Lite mode keeps the technical analyst, the trader, and one risk judge.
+The locked roles are Commander, Vantage, Atlas, Oracle, Quant, Sentinel, and Aegis. Commander owns the run. Vantage reads regime and bias. Atlas reads structure and liquidity. Oracle reads macro and news with source timestamps. Quant reports risk-to-reward, sample size, and uncertainty, and does not treat confidence as a win probability. Sentinel checks exposure, spread, volatility, and invalidation without changing policy. Aegis writes the final recommendation and does not override the deterministic risk engine. The desk shows a specialist report only when that text is on the signal. A run row is the live Commander state. The current graph still stores the earlier rationale keys until that runtime is switched.
 
 The trader and the portfolio manager must return JSON validated by Pydantic. Upstream TradingAgents still returns free text (`FINAL TRANSACTION PROPOSAL`) and its tools call equity vendors. Those two facts are why the runtime graph lives in this repo. The fork stays the reference. Tools in this graph receive an `as_of` timestamp and refuse later candles. They never call the network during a run.
 
