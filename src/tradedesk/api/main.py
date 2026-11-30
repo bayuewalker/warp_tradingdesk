@@ -23,7 +23,7 @@ def create_app(settings: Settings | None = None, factory: sessionmaker[Session] 
     app = FastAPI(title="Warp Trading Desk", version="0.1.0")
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[settings.desk_origin, "http://127.0.0.1:5173", "http://localhost:5173"],
+        allow_origins=settings.allowed_origins(),
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -50,11 +50,11 @@ def create_app(settings: Settings | None = None, factory: sessionmaker[Session] 
         return {"status": "ready"}
 
     @app.get("/api/desk")
-    def desk(session: Session = Depends(sessions), _: None = Depends(authorized)) -> dict[str, object]:
+    def desk(session: Session = Depends(sessions)) -> dict[str, object]:
         return desk_payload(Repository(session))
 
     @app.get("/api/signals/{short_id}")
-    def signal_detail(short_id: str, session: Session = Depends(sessions), _: None = Depends(authorized)) -> dict[str, object]:
+    def signal_detail(short_id: str, session: Session = Depends(sessions)) -> dict[str, object]:
         repo = Repository(session)
         row = next((item for item in repo.signals() if item.short_id == short_id), None)
         if row is None:

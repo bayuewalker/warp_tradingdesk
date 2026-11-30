@@ -41,6 +41,22 @@ class Settings(BaseSettings):
     agent_mode: str = ""
     sentry_dsn: str = ""
     desk_origin: str = "http://127.0.0.1:5173"
+    desk_origins: str = ""
+
+    def allowed_origins(self) -> list[str]:
+        found: list[str] = []
+        raw = (
+            self.desk_origin,
+            "http://127.0.0.1:5173",
+            "http://localhost:5173",
+            "https://bayuewalker.github.io",
+            *self.desk_origins.split(","),
+        )
+        for item in raw:
+            origin = item.strip()
+            if origin and origin not in found:
+                found.append(origin)
+        return found
 
     def token(self) -> str:
         if self.admin_api_token:

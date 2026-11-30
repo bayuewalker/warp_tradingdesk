@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { loadDesk, loadSignal, setPaused } from "./api";
+import { apiLabel, deskSocketUrl, loadDesk, loadSignal, setPaused } from "./api";
 import { PriceChart } from "./Chart";
 import type { Candle, Desk, Market, Signal } from "./types";
 import { token } from "./types";
@@ -32,9 +32,9 @@ function App() {
     pull();
     const timer = window.setInterval(pull, 5000);
     let socket: WebSocket | undefined;
-    if (token) {
-      const url = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/desk?token=${encodeURIComponent(token)}`;
-      socket = new WebSocket(url);
+    const socketUrl = deskSocketUrl(token);
+    if (socketUrl) {
+      socket = new WebSocket(socketUrl);
       socket.onmessage = (event) => {
         const next = JSON.parse(String(event.data)) as Desk;
         if (!stop && Array.isArray(next.signals)) setDesk(next);
@@ -61,21 +61,35 @@ function App() {
 
   return (
     <div className="app">
-      <header className="top">
-        <div className="brand">Warp Trading Desk <span>reference prices, not orders</span></div>
-        <nav className="nav">
-          {(["opportunities", "screener", "agents", "performance", "settings"] as Page[]).map((item) => (
-            <button key={item} className={page === item ? "active" : ""} onClick={() => setPage(item)}>
-              {item}
-            </button>
-          ))}
-        </nav>
-        {desk?.paused ? <span className="paused">publication paused</span> : null}
+      <header id="nav">
+        <div className="nav-row">
+          <div className="nav-logo">
+            <span className="nav-logo-mark" aria-hidden="true">
+              <svg viewBox="0 0 16 16"><path d="M3 4 L8 12 L13 4" /></svg>
+            </span>
+            WARP<em>DESK</em>
+          </div>
+          <nav className="nav-links">
+            {(["opportunities", "screener", "agents", "performance", "settings"] as Page[]).map((item) => (
+              <button key={item} className={page === item ? "active" : ""} onClick={() => setPage(item)}>
+                {item}
+              </button>
+            ))}
+          </nav>
+          <span className={desk?.paused ? "status-tag held" : "status-tag"}>
+            <span className="status-dot" />
+            read only
+            <span className="div" />
+            {desk?.paused ? "held" : apiLabel()}
+          </span>
+        </div>
       </header>
-      {error ? <p className="page">{error}</p> : null}
+      <div className="wrap">
+      {error ? <p className="banner">{error}</p> : null}
       {page === "opportunities" && desk ? (
         <main className="desk">
           <section className="panel">
+            <p className="eyebrow">// opportunities</p>
             <div className="tabs">
               {(["all", "gold", "forex", "crypto"] as const).map((item) => (
                 <button key={item} className={market === item ? "active" : ""} onClick={() => setMarket(item)}>{item}</button>
@@ -89,6 +103,7 @@ function App() {
           {current ? (
             <>
               <section className="panel">
+                <p className="eyebrow">// chart</p>
                 <h2>{current.symbol} {current.timeframe}</h2>
                 <PriceChart signal={current} candles={candles} />
                 <p className="note">Entry, stop, and targets are reference levels from the data feed. This desk cannot place an order.</p>
@@ -104,6 +119,7 @@ function App() {
       {page === "agents" && desk ? <Agents desk={desk} /> : null}
       {page === "performance" && desk ? <Performance desk={desk} /> : null}
       {page === "settings" && desk ? <Settings desk={desk} onChange={setDesk} /> : null}
+      </div>
     </div>
   );
 }
@@ -127,6 +143,7 @@ function Rationale({ signal }: { signal: Signal }) {
   const votes = signal.agents.risk_votes;
   return (
     <aside className="panel">
+      <p className="eyebrow">// rationale</p>
       <h2>#{signal.short_id}</h2>
       <p>{signal.direction} {signal.entry.type} {formatPrice(signal.entry.price)}</p>
       <p>Stop {formatPrice(signal.stop_loss)}</p>
@@ -147,6 +164,7 @@ function Screener({ desk }: { desk: Desk }) {
   const rows = desk.screener.candidates.filter((row) => row.market === market);
   return (
     <section className="page">
+      <p className="eyebrow">// screener</p>
       <div className="tabs">
         {(["gold", "forex", "crypto"] as Market[]).map((item) => (
           <button key={item} className={market === item ? "active" : ""} onClick={() => setMarket(item)}>{item}</button>
@@ -167,6 +185,7 @@ function Screener({ desk }: { desk: Desk }) {
 function Agents({ desk }: { desk: Desk }) {
   return (
     <section className="page">
+      <p className="eyebrow">// agents</p>
       <table>
         <thead><tr><th>Run</th><th>Mode</th><th>Path</th><th>Status</th><th>Tokens</th></tr></thead>
         <tbody>
@@ -185,6 +204,7 @@ function Performance({ desk }: { desk: Desk }) {
   const edge = stats.edge;
   return (
     <section className="page">
+      <p className="eyebrow">// performance</p>
       <p>Closed {stats.count} · win rate {(stats.win_rate * 100).toFixed(1)}% · expectancy {stats.expectancy.toFixed(2)}R</p>
       <p>Profit factor {stats.profit_factor.toFixed(2)} · max drawdown {stats.max_drawdown.toFixed(2)}R</p>
       <p>Edge gate {edge.pass ? "pass" : "not passed"} · sample {edge.closed} / {edge.thresholds.min_closed}</p>
@@ -197,14 +217,27 @@ function Performance({ desk }: { desk: Desk }) {
 function Settings({ desk, onChange }: { desk: Desk; onChange: (desk: Desk) => void }) {
   const [message, setMessage] = useState("");
   const toggle = async () => {
-    await setPaused(!desk.paused);
-    const next = await loadDesk();
-    onChange(next);
-    setMessage(next.paused ? "Publication is paused. Cycles still run." : "Publication resumed.");
+    try {
+      await setPaused(!desk.paused);
+      const next = await loadDesk();
+      onChange(next);
+      setMessage(next.paused ? "Publication is paused. Cycles still run." : "Publication resumed.");
+    } catch (reason: unknown) {
+      setMessage(reason instanceof Error ? reason.message : "pause unavailable");
+    }
   };
+  if (!token) {
+    return (
+      <section className="page">
+        <p className="eyebrow">// settings</p>
+        <p className="note">This public desk only reads published levels. Pause and resume stay on the operator API.</p>
+      </section>
+    );
+  }
   return (
     <section className="page">
-      <button onClick={() => void toggle()}>{desk.paused ? "Resume publication" : "Pause publication"}</button>
+      <p className="eyebrow">// settings</p>
+      <button className="action" onClick={() => void toggle()}>{desk.paused ? "Resume publication" : "Pause publication"}</button>
       <p>{message}</p>
       <p className="note">Pause stores new signals as HELD. It does not cancel a broker order, because this build does not place one.</p>
     </section>

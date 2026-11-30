@@ -9,30 +9,30 @@ export function PriceChart({ signal, candles }: { signal: Signal; candles: Candl
     const node = host.current;
     if (!node) return;
     const chart: IChartApi = createChart(node, {
-      layout: { background: { type: ColorType.Solid, color: "#101317" }, textColor: "#c8cdd6" },
-      grid: { vertLines: { color: "#1d2229" }, horzLines: { color: "#1d2229" } },
-      rightPriceScale: { borderColor: "#2a313b" },
-      timeScale: { borderColor: "#2a313b" },
+      layout: { background: { type: ColorType.Solid, color: "#14181f" }, textColor: "#a0a0a0" },
+      grid: { vertLines: { color: "#1d232c" }, horzLines: { color: "#1d232c" } },
+      rightPriceScale: { borderColor: "#2a323e" },
+      timeScale: { borderColor: "#2a323e" },
       autoSize: true,
     });
     const precision = signal.entry.price >= 100 ? 2 : 5;
     const series: ISeriesApi<"Candlestick"> = chart.addCandlestickSeries({
-      upColor: "#3ddc84",
-      downColor: "#ff5d73",
+      upColor: "#00d4aa",
+      downColor: "#a855f7",
       borderVisible: false,
-      wickUpColor: "#3ddc84",
-      wickDownColor: "#ff5d73",
+      wickUpColor: "#00d4aa",
+      wickDownColor: "#a855f7",
       priceFormat: { type: "price", precision, minMove: precision === 2 ? 0.01 : 0.00001 },
     });
     if (candles.length) {
       series.setData(candles.map((candle) => ({ ...candle, time: candle.time as UTCTimestamp })));
     }
     const lines = [
-      { price: signal.entry.price, color: "#7eb6ff", title: "Entry" },
-      { price: signal.stop_loss, color: "#ff5d73", title: "SL" },
+      { price: signal.entry.price, color: "#00a8ff", title: "Entry" },
+      { price: signal.stop_loss, color: "#a855f7", title: "SL" },
       ...signal.take_profit.map((target, index) => ({
         price: target.price,
-        color: "#3ddc84",
+        color: "#00d4aa",
         title: `TP${index + 1}`,
       })),
     ];
