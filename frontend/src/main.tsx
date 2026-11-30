@@ -7,14 +7,14 @@ import { token } from "./types";
 import "./styles.css";
 
 const ROLES = [
-  { id: "technical", name: "TECHNICAL", role: "CHARTS", color: "#22d3ee", rx: 0.22, ry: 0.43 },
-  { id: "bull", name: "BULL", role: "CASE", color: "#34d399", rx: 0.5, ry: 0.43 },
-  { id: "bear", name: "BEAR", role: "CASE", color: "#fb7185", rx: 0.78, ry: 0.42 },
-  { id: "research", name: "RESEARCH", role: "SYNTH", color: "#60a5fa", rx: 0.22, ry: 0.67 },
-  { id: "trader", name: "TRADER", role: "LEVELS", color: "#fbbf24", rx: 0.5, ry: 0.67 },
-  { id: "portfolio", name: "PORTFOLIO", role: "BOOK", color: "#f59e0b", rx: 0.78, ry: 0.67 },
-  { id: "risk", name: "RISK", role: "GUARD", color: "#f472b6", rx: 0.16, ry: 0.86 },
-  { id: "news", name: "NEWS", role: "FEED", color: "#c084fc", rx: 0.83, ry: 0.86 },
+  { id: "technical", name: "TECHNICAL", title: "Technical analyst", badge: "Analyst", task: "Reads the indicator snapshot and recent candles, proposes structure and levels.", color: "#22d3ee", rx: 0.22, ry: 0.43 },
+  { id: "news", name: "NEWS", title: "News analyst", badge: "Analyst", task: "Summarises headlines and macro context for the symbol. On when news is available.", color: "#c084fc", rx: 0.83, ry: 0.86 },
+  { id: "bull", name: "BULL", title: "Bull researcher", badge: "Debate", task: "Argues the bull side of the analyst reports. One debate round.", color: "#34d399", rx: 0.5, ry: 0.43 },
+  { id: "bear", name: "BEAR", title: "Bear researcher", badge: "Debate", task: "Argues the bear side of the analyst reports. One debate round.", color: "#fb7185", rx: 0.78, ry: 0.42 },
+  { id: "research", name: "RESEARCH", title: "Research manager", badge: "Manager", task: "Resolves the debate into a plan.", color: "#60a5fa", rx: 0.22, ry: 0.67 },
+  { id: "trader", name: "TRADER", title: "Trader", badge: "Trader", task: "Produces direction, entry, stop, and targets as structured JSON.", color: "#fbbf24", rx: 0.5, ry: 0.67 },
+  { id: "risk", name: "RISK", title: "Risk debaters", badge: "Stances", task: "Challenges the trade from the aggressive, neutral, and conservative stances.", color: "#f472b6", rx: 0.16, ry: 0.86 },
+  { id: "portfolio", name: "PORTFOLIO", title: "Portfolio manager", badge: "Manager", task: "Final approve or reject, with the stance tally.", color: "#f59e0b", rx: 0.78, ry: 0.67 },
 ] as const;
 
 const PENDING = new Set(["PUBLISHED", "HELD", "PENDING_ENTRY"]);
@@ -146,7 +146,7 @@ function App() {
       <main className="page">
         {error ? <p className="empty">{error}</p> : null}
         <section>
-          <div className="section-label"><span>Multi-agent squad · 8 nodes</span><span>Tap a role to inspect</span></div>
+          <div className="section-label"><span>Agent graph</span><span>Fundamentals and sentiment off</span></div>
           <div className="agents">
             {ROLES.map((item) => {
               const text = current ? roleReport(current, item.id) : "";
@@ -155,12 +155,12 @@ function App() {
                   <header>
                     <span style={{ display: "inline-flex", gap: "0.35rem", alignItems: "center" }}>
                       <span className="dot" style={{ background: item.color }} />
-                      {item.name}
+                      {item.title}
                     </span>
-                    <span className="tag" style={{ color: item.color, borderColor: item.color }}>{item.role}</span>
+                    <span className="tag" style={{ color: item.color, borderColor: item.color }}>{item.badge}</span>
                   </header>
-                  <div className="row"><span>{offline ? "OFFLINE" : text ? "REPORT" : "IDLE"}</span><span>{metric(current, item.id, offline)}</span></div>
-                  <p>{offline ? "Not connected." : text || "No report on the selected signal."}</p>
+                  <div className="row"><span>{seatStatus(item.id, offline, current, text)}</span><span>{offline || !text ? "—" : "Report"}</span></div>
+                  <p>{item.task}</p>
                 </button>
               );
             })}
@@ -173,7 +173,7 @@ function App() {
           </div>
           <div className="floor-stage">
             <TradingFloor
-              roles={ROLES.map((item) => ({ ...item, reported: Boolean(current && roleReport(current, item.id)) }))}
+              roles={ROLES.map((item) => ({ ...item, role: item.badge, reported: Boolean(current && roleReport(current, item.id)) }))}
               candles={candles}
               symbol={current ? `${current.symbol} ${current.timeframe}` : ""}
               selectedId={selectedRole}
@@ -182,14 +182,15 @@ function App() {
             {role ? (
               <div className="inspector">
                 <header>
-                  <strong style={{ color: role.color }}>{role.name} <span className="tag" style={{ color: role.color, borderColor: role.color }}>{role.role}</span></strong>
+                  <strong style={{ color: role.color }}>{role.title} <span className="tag" style={{ color: role.color, borderColor: role.color }}>{role.badge}</span></strong>
                   <button onClick={() => setSelectedRole("")} aria-label="Close">×</button>
                 </header>
+                <p className="task">{role.task}</p>
                 <p>{offline ? "Not connected." : report || "No report on the selected signal."}</p>
               </div>
             ) : null}
           </div>
-          <div className="legend">TECHNICAL → NEWS → BULL → BEAR → RESEARCH → TRADER → RISK → PORTFOLIO</div>
+          <div className="legend">TECHNICAL → NEWS → BULL → BEAR → RESEARCH → TRADER → RISK STANCES → PORTFOLIO</div>
         </section>
         <div className="split">
           <section className="card">
@@ -340,15 +341,10 @@ function logLines(desk: Desk): { id: string; label: string; text: string }[] {
   return [...runs, ...signals];
 }
 
-function metric(signal: Signal | undefined, role: string, offline: boolean): string {
-  if (offline || !signal) return "—";
-  if (role === "technical") return signal.prefilter.score.toFixed(1);
-  if (role === "risk") {
-    const count = Object.keys(signal.agents.risk_votes).length;
-    return count > 0 ? String(count) : "—";
-  }
-  if (role === "trader") return signal.risk_reward.toFixed(2);
-  return "—";
+function seatStatus(role: string, offline: boolean, signal: Signal | undefined, report: string): string {
+  if (offline) return "OFFLINE";
+  if (role === "news" && signal?.flags.news_status === "unavailable" && !report) return "NO NEWS";
+  return report ? "REPORT" : "IDLE";
 }
 
 function tickerRows(desk: Desk): { key: string; signalId: string; symbol: string; text: string }[] {

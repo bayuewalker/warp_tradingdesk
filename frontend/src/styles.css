@@ -74,17 +74,18 @@ button { font: inherit; color: inherit; background: transparent; border: 0; curs
 .agents { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .agent {
   text-align: left; background: var(--card); border: 1px solid var(--line);
-  border-radius: 0.75rem; padding: 0.6rem; min-height: 5.2rem;
+  border-radius: 0.75rem; padding: 0.6rem; min-height: 7.2rem;
 }
 .agent:hover { background: #161c2b; }
 .agent.active { border-color: rgba(34, 211, 238, 0.6); background: #151c2c; box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.55), 0 8px 24px -6px rgba(0, 240, 255, 0.25); }
 .live { animation: pulse 1.6s infinite ease-in-out; }
 @keyframes pulse { 50% { opacity: 0.45; transform: scale(0.92); } }
 .agent header, .agent .row { display: flex; justify-content: space-between; gap: 0.4rem; align-items: center; }
-.agent header { font-family: "JetBrains Mono", monospace; font-size: 0.72rem; }
+.agent header { font-family: "JetBrains Mono", monospace; font-size: 0.68rem; }
+.agent header span:first-child { min-width: 0; line-height: 1.25; }
 .agent .row { margin-top: 0.35rem; font-size: 0.68rem; color: var(--muted); }
 .tag { font-size: 0.58rem; border: 1px solid; border-radius: 0.25rem; padding: 0.05rem 0.3rem; }
-.agent p { margin: 0.35rem 0 0; color: #64748b; font-size: 0.68rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agent p, .inspector .task { margin: 0.35rem 0 0; color: #64748b; font-size: 0.68rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .floor { background: var(--card); border: 1px solid var(--line); border-radius: 1rem; overflow: hidden; }
 .floor-head, .legend, .panel-head {
   display: flex; justify-content: space-between; gap: 0.5rem; align-items: center;
