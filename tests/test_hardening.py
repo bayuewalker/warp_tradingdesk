@@ -218,6 +218,82 @@ def test_public_reads_stay_open_and_private_routes_stay_closed() -> None:
     assert "https://bayuewalker.github.io" in origins
 
 
+def test_equity_curve_follows_close_time_and_runs_are_newest_first() -> None:
+    from datetime import UTC, datetime
+
+    from tradedesk.core.schemas import Candle, Entry, SignalDraft, TakeProfit, new_id, short_id_from
+
+    _engine, factory = init_database("sqlite:///:memory:")
+    repo = Repository(factory())
+
+    def draft(symbol: str, created: datetime, bar: datetime) -> SignalDraft:
+        signal_id = new_id()
+        return SignalDraft(
+            signal_id=signal_id,
+            short_id=short_id_from(signal_id),
+            created_at=created,
+            symbol=symbol,
+            timeframe="1H",
+            direction="LONG",
+            signal_bar_time=bar,
+            reference_price=100,
+            atr=2,
+            entry=Entry(type="MARKET", price=100),
+            stop_loss=98,
+            take_profit=[TakeProfit(price=104, r=2)],
+            risk_reward=2,
+            confidence=80,
+            prefilter_score=70,
+            prefilter_version="test",
+            agent_mode="full",
+            model_path="primary",
+            risk_votes={"exposure": "agree"},
+            flags={},
+            rationale={},
+            status="PUBLISHED",
+        )
+
+    created_a = datetime(2026, 1, 1, tzinfo=UTC)
+    created_b = datetime(2026, 1, 2, tzinfo=UTC)
+    first = draft("EUR/USD", created_a, created_a)
+    second = draft("XAU/USD", created_b, created_b)
+    repo.insert_signal(first, "cycle", "private", "not an order")
+    repo.insert_signal(second, "cycle", "private", "not an order")
+    close_b = datetime(2026, 1, 10, tzinfo=UTC)
+    close_a = datetime(2026, 1, 20, tzinfo=UTC)
+    row_a = next(row for row in repo.signals() if row.symbol == "EUR/USD")
+    row_b = next(row for row in repo.signals() if row.symbol == "XAU/USD")
+    repo.transition(row_b, "CLOSED_TP", "tracker", close_b, {})
+    repo.transition(row_a, "CLOSED_TP", "tracker", close_a, {})
+    repo.save_outcome(row_b.id, "CLOSED_TP", 2.0, 0.0, [], close_b, 100)
+    repo.save_outcome(row_a.id, "CLOSED_TP", 1.0, 0.0, [], close_a, 100)
+    repo.session.flush()
+    from tradedesk.api.read_model import performance_payload
+
+    curve = performance_payload(repo)["equity_curve"]
+    assert isinstance(curve, list)
+    assert curve[0]["at"].startswith("2026-01-10")
+    assert curve[0]["equity_r"] == 2.0
+    assert curve[1]["at"].startswith("2026-01-20")
+    assert curve[1]["equity_r"] == 3.0
+
+    repo.upsert_candles([
+        Candle(symbol="XAU/USD", timeframe="1H", open_time=close_b, open=100, high=104, low=100, close=104, volume=1, source="test"),
+    ])
+    row_b.status = "TP1_HIT"
+    repo.save_outcome(row_b.id, "TP1_HIT", None, 0.0, [{"price": 104, "share": 0.5, "reason": "TP1"}], close_b, 100)
+    repo.session.flush()
+    payload = performance_payload(repo)
+    open_row = next(item for item in payload["records"] if isinstance(item, dict) and item.get("symbol") == "XAU/USD")
+    assert open_row["unrealised_r"] == 1.0
+
+    early = datetime(2026, 1, 1, tzinfo=UTC)
+    later = datetime(2026, 1, 3, tzinfo=UTC)
+    repo.add_agent_run("c1", "full", "ok", early, 1, 0, 0, "primary", {"steps": [{"agent": "VANTAGE", "status": "completed"}]}, None)
+    newest = repo.add_agent_run("c2", "full", "ok", later, 1, 0, 0, "primary", {"steps": [{"agent": "AEGIS", "status": "failed"}]}, None)
+    assert repo.runs()[0].id == newest.id
+
+
 def test_provider_failure_is_recorded_on_each_specialist() -> None:
     class Down:
         def complete(self, role: str, system: str, user: str, json_mode: bool) -> Completion:

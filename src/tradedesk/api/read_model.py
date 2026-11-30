@@ -84,11 +84,13 @@ def performance_payload(repo: Repository) -> dict[str, object]:
             "close_reason": outcome.close_reason,
             "model_path": signal.model_path,
             "confidence": signal.confidence,
-            "at": utc(signal.created_at).isoformat(),
         }
         if outcome.realised_r is not None:
             record["realised_r"] = outcome.realised_r
-        mark = _unrealised(repo, signal, outcome.entry_fill_price, outcome.realised_r)
+            closed = repo.closed_at(signal.id)
+            if closed is not None:
+                record["at"] = closed.isoformat()
+        mark = _unrealised(repo, signal, outcome.entry_fill_price, outcome.realised_r, outcome.exit_legs)
         if mark is not None:
             record["unrealised_r"] = mark
         if outcome.realised_r is not None or mark is not None:
@@ -106,7 +108,23 @@ def _steps(decision: object) -> list[object]:
     return steps if isinstance(steps, list) else []
 
 
-def _unrealised(repo: Repository, signal: SignalRow, fill: float | None, realised: float | None) -> float | None:
+def _remaining_share(status: str, legs: object) -> float:
+    if status != "TP1_HIT":
+        return 1.0
+    if not isinstance(legs, list) or not legs:
+        return 0.5
+    closed = 0.0
+    for leg in legs:
+        share = leg.get("share") if isinstance(leg, dict) else None
+        if isinstance(share, int | float):
+            closed += float(share)
+    remaining = 1.0 - closed
+    if remaining <= 0 or remaining > 1:
+        return 0.5
+    return remaining
+
+
+def _unrealised(repo: Repository, signal: SignalRow, fill: float | None, realised: float | None, legs: object) -> float | None:
     if realised is not None or fill is None or signal.status not in {"OPEN", "TP1_HIT"}:
         return None
     mark = repo.latest_close(signal.symbol, signal.timeframe)
@@ -114,7 +132,7 @@ def _unrealised(repo: Repository, signal: SignalRow, fill: float | None, realise
     if mark is None or risk <= 0:
         return None
     signed = (mark - fill) if signal.direction == "LONG" else (fill - mark)
-    return round(signed / risk, 4)
+    return round(_remaining_share(signal.status, legs) * signed / risk, 4)
 
 
 def _lifecycle(signals: list[SignalRow]) -> dict[str, int]:

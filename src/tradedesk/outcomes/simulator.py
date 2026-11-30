@@ -270,12 +270,13 @@ def performance_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
     closed = [row for row in records if isinstance(row.get("realised_r"), float)]
     values = [float(row["realised_r"]) for row in closed]
     wins = sum(1 for value in values if value > 0)
-    ordered = sorted(closed, key=lambda row: str(row.get("at", "")))
+    dated = sorted((row for row in closed if str(row.get("at", ""))), key=lambda row: str(row["at"]))
+    sequence = dated or closed
     equity = 0.0
     curve: list[dict[str, Any]] = []
-    for row in ordered:
+    for row in dated:
         equity += float(row["realised_r"])
-        curve.append({"at": str(row.get("at", "")), "equity_r": round(equity, 4)})
+        curve.append({"at": str(row["at"]), "equity_r": round(equity, 4)})
     unrealised = [float(row["unrealised_r"]) for row in records if isinstance(row.get("unrealised_r"), float)]
     return {
         "count": len(values),
@@ -283,7 +284,7 @@ def performance_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
         "average_r": expectancy(values),
         "expectancy": expectancy(values),
         "profit_factor": profit_factor(values),
-        "max_drawdown": max_drawdown(values),
+        "max_drawdown": max_drawdown([float(row["realised_r"]) for row in sequence]),
         "realised_r": round(sum(values), 4) if values else None,
         "unrealised_r": round(sum(unrealised), 4) if unrealised else None,
         "equity_curve": curve,
@@ -297,7 +298,7 @@ def performance_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
                 "close_reason": str(row.get("close_reason", "")),
                 "at": str(row.get("at", "")),
             }
-            for row in ordered
+            for row in sequence
         ],
         "edge": evaluate_edge(records),
     }

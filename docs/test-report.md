@@ -19,7 +19,7 @@ cd frontend && PAGES_BASE=/warp_tradingdesk/ npm run build
 | --- | --- |
 | ruff | Passed |
 | mypy | Passed, 57 source files |
-| pytest | 29 passed. One Starlette deprecation warning from FastAPI's test client |
+| pytest | 30 passed. One Starlette deprecation warning from FastAPI's test client |
 | frontend `npm test` | 2 passed |
 | frontend `tsc --noEmit` | Passed |
 | frontend production build | Passed |

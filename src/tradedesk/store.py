@@ -366,7 +366,17 @@ class Repository:
         return list(self.session.scalars(query).all())
 
     def runs(self) -> list[AgentRunRow]:
-        return list(self.session.scalars(select(AgentRunRow)).all())
+        return list(self.session.scalars(
+            select(AgentRunRow).order_by(AgentRunRow.started_at.desc(), AgentRunRow.id.desc())
+        ).all())
+
+    def closed_at(self, signal_id: str) -> datetime | None:
+        row = self.session.scalar(
+            select(SignalEventRow)
+            .where(SignalEventRow.signal_id == signal_id, SignalEventRow.to_status.startswith("CLOSED"))
+            .order_by(SignalEventRow.at.desc())
+        )
+        return None if row is None else utc(row.at)
 
     def llm_calls(self) -> list[LlmCallRow]:
         return list(self.session.scalars(select(LlmCallRow)).all())
