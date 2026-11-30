@@ -1,0 +1,8 @@
+version: sch-1.0
+# UTC. The cycle waits 20 seconds after the nominal bar close.
+cycles:
+  1H: "0 * * * *"
+  4H: "0 0,4,8,12,16,20 * * *"
+bar_close_delay_seconds: 20
+quiet_hours_utc: null
+daily_digest_utc: "00:05"

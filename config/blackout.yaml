@@ -1,0 +1,5 @@
+version: bl-1.0
+# Manual high-impact events. A symbol whose currencies match is blocked
+# from 30 minutes before the timestamp until 30 minutes after.
+window_minutes: 30
+events: []

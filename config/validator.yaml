@@ -1,0 +1,20 @@
+version: val-1.0
+min_rr: 1.5
+sl_atr_band: [0.5, 3.0]
+tp_max_atr: 6.0
+max_adjust_pct: 50
+entry:
+  market_valid_bars: 2
+  market_max_drift_atr: 0.3
+  limit_max_dist_atr: 1.0
+  limit_valid_bars: 4
+caps:
+  max_active: 5
+  per_day: 10
+  usd_direction: 2
+cooldown_bars: 8
+min_confidence: 65
+penalties: {news_unavailable: 5, fallback_model: 3, levels_adjusted: 5}
+spread_max_share_of_stop: 0.10
+time_stop_bars: {1H: 24, 4H: 12}
+market_slippage_atr: 0.05

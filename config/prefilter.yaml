@@ -1,0 +1,7 @@
+version: pf-1.0
+weights: {trend: 35, momentum: 25, participation: 15, volatility: 15, structure: 10}
+pass_score: 60
+top_n: 5
+indicators: {ema: [20, 50, 200], rsi: 14, adx: 14, atr: 14, macd: [12, 26, 9], breakout_bars: 20}
+priority_symbol: XAU/USD
+reserved_slots: 1
