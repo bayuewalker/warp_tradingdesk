@@ -94,27 +94,25 @@ function App() {
   return (
     <>
       <header className="top">
-        <div className="bar">
+        <div className="bar head">
           <div className="brand">
             <div className="mark" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                 <path d="M4 17l6-6 4 4 6-8" strokeLinecap="round" strokeLinejoin="round" />
                 <circle cx="20" cy="7" r="2" fill="currentColor" />
               </svg>
             </div>
-            <div>
-              <div style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
-                <h1>WARP TRADING DESK</h1>
-                <span className={offline ? "badge off" : desk?.paused ? "badge off" : "badge"}>
-                  <span className={offline || desk?.paused ? "dot" : "dot live"} />
-                  {offline ? "UNSET" : desk?.paused ? "HELD" : "FEED"}
-                </span>
-              </div>
+            <div className="brand-copy">
+              <h1><span className="short-name">WARP DESK</span><span className="long-name">WARP TRADING DESK</span></h1>
               <p className="sub">Read only{offline ? "" : ` · ${apiLabel()}`}</p>
             </div>
           </div>
-          <div style={{ display: "flex", gap: "0.45rem", alignItems: "center" }}>
-            <Equity desk={desk} offline={offline} />
+          <div className="head-actions">
+            <span className={offline ? "badge off" : desk?.paused ? "badge off" : "badge"}>
+              <span className={offline || desk?.paused ? "dot" : "dot live"} />
+              {offline ? "UNSET" : desk?.paused ? "HELD" : "FEED"}
+            </span>
+            {offline ? null : <Equity desk={desk} offline={offline} />}
             <button className="icon-btn" aria-label="Show live rules" onClick={() => setRulesOpen(true)}>
               <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
@@ -124,12 +122,14 @@ function App() {
           </div>
         </div>
         <div className="strip">
-          <div className="bar">
-            <div style={{ display: "flex", gap: "0.45rem", alignItems: "center", flexWrap: "wrap" }}>
-              <span className={desk?.paused ? "engine held" : "engine"}><span className="dot" />{offline ? "ENGINE: UNSET" : desk?.paused ? "ENGINE: HELD" : "ENGINE: FEED"}</span>
+          <div className="bar chips-row">
+            <div className="chips">
+              <span className={desk?.paused ? "engine held" : "engine"}><span className="dot" />{offline ? "ENGINE UNSET" : desk?.paused ? "ENGINE HELD" : "ENGINE FEED"}</span>
               <span className="readonly">READ ONLY</span>
-              <span className="quiet">{offline ? "NO FEED" : latestRun ? `${latestRun.mode} · ${latestRun.status}` : "NO RUN"}</span>
+              {offline ? null : <span className="quiet">{latestRun ? `${latestRun.mode} · ${latestRun.status}` : "NO RUN"}</span>}
             </div>
+          </div>
+          <div className="bar ticker-row">
             <div className="ticker">
               {offline ? <p className="empty">No feed connected.</p> : null}
               {!offline && ticks.length === 0 ? <p className="empty">No screened symbols yet.</p> : null}
@@ -144,22 +144,24 @@ function App() {
         </div>
       </header>
       <main className="page">
-        {error ? <p className="empty">{error}</p> : null}
+        {error ? <p className="banner">{error}</p> : null}
         <section>
           <div className="section-label"><span>Agent graph</span><span>Fundamentals and sentiment off</span></div>
           <div className="agents">
             {ROLES.map((item) => {
               const text = current ? roleReport(current, item.id) : "";
               return (
-                <button key={item.id} className={selectedRole === item.id ? "agent active" : "agent"} onClick={() => setSelectedRole(item.id)}>
+                <button key={item.id} className={selectedRole === item.id ? "agent active" : "agent"} style={{ borderLeftColor: item.color }} onClick={() => setSelectedRole(item.id)}>
                   <header>
-                    <span style={{ display: "inline-flex", gap: "0.35rem", alignItems: "center" }}>
+                    <span className="who">
                       <span className="dot" style={{ background: item.color }} />
-                      {item.title}
+                      <span className="who-name">{item.title}</span>
                     </span>
-                    <span className="tag" style={{ color: item.color, borderColor: item.color }}>{item.badge}</span>
                   </header>
-                  <div className="row"><span>{seatStatus(item.id, offline, current, text)}</span><span>{offline || !text ? "—" : "Report"}</span></div>
+                  <div className="row">
+                    <span>{seatStatus(item.id, offline, current, text)}</span>
+                    <span className="tag" style={{ color: item.color, borderColor: item.color }}>{item.badge}</span>
+                  </div>
                   <p>{item.task}</p>
                 </button>
               );
@@ -168,7 +170,7 @@ function App() {
         </section>
         <section className="floor">
           <div className="floor-head">
-            <strong>VIRTUAL TRADING FLOOR // HQ-01</strong>
+            <strong><span className="floor-short">FLOOR // HQ-01</span><span className="floor-long">VIRTUAL TRADING FLOOR // HQ-01</span></strong>
             <span className={offline ? "empty" : "long"}>{offline ? "NO FEED" : `${open.length} OPEN`}</span>
           </div>
           <div className="floor-stage">
