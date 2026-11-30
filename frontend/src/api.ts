@@ -1,7 +1,7 @@
 import type { Desk, Signal } from "./types";
 import { token } from "./types";
 
-const headers = { Authorization: `Bearer ${token}` };
+const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
 
 function configuredOrigin(): string {
   const raw = (import.meta.env.VITE_API_BASE ?? "").trim().replace(/\/$/, "");

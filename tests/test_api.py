@@ -29,8 +29,9 @@ def test_project_pages_origin_is_allowed() -> None:
 def test_health_and_desk_round_trip() -> None:
     client, repo = _client()
     assert client.get("/healthz").json()["status"] == "ok"
-    denied = client.get("/api/desk")
-    assert denied.status_code == 401
+    empty = client.get("/api/desk")
+    assert empty.status_code == 200
+    assert empty.json()["signals"] == []
     moment = datetime(2026, 1, 7, 15, 0, 30, tzinfo=UTC)
     from tradedesk.agents.graph import StubAgent
     from tradedesk.cli import _book
@@ -44,15 +45,17 @@ def test_health_and_desk_round_trip() -> None:
         lambda symbol, timeframe, as_of: book[(symbol, timeframe)],
         "1H",
     )
-    response = client.get("/api/desk", headers={"Authorization": "Bearer test-token"})
+    response = client.get("/api/desk")
     assert response.status_code == 200
     body = response.json()
     assert any(row["symbol"] == "XAU/USD" for row in body["signals"])
     assert "edge" in body["performance"]
     short_id = next(row["short_id"] for row in body["signals"] if row["symbol"] == "XAU/USD")
-    detail = client.get(f"/api/signals/{short_id}", headers={"Authorization": "Bearer test-token"})
+    detail = client.get(f"/api/signals/{short_id}")
     assert detail.status_code == 200
     assert detail.json()["candles"]
+    assert client.post("/admin/pause").status_code == 401
+    assert client.get("/metrics").status_code == 401
     paused = client.post("/admin/pause", headers={"Authorization": "Bearer test-token"})
     assert paused.json()["paused"] is True
 

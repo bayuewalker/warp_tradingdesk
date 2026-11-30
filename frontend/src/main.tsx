@@ -226,6 +226,14 @@ function Settings({ desk, onChange }: { desk: Desk; onChange: (desk: Desk) => vo
       setMessage(reason instanceof Error ? reason.message : "pause unavailable");
     }
   };
+  if (!token) {
+    return (
+      <section className="page">
+        <p className="eyebrow">// settings</p>
+        <p className="note">This public desk only reads published levels. Pause and resume stay on the operator API.</p>
+      </section>
+    );
+  }
   return (
     <section className="page">
       <p className="eyebrow">// settings</p>
