@@ -249,6 +249,34 @@ def test_router_failsover_and_opens_the_circuit() -> None:
     assert not router.breakers["nvidia"].allow(clock.now())
 
 
+def test_missing_primary_key_does_not_open_the_circuit() -> None:
+    bundle = Bundle()
+    config = dict(bundle.llm)
+    config["circuit_failures"] = 1
+    clock = FrozenClock(MOMENT)
+    router = LLMRouter(config, "", "openrouter-key", _Script([(200, _ok())]), clock)
+    done = router.complete("trader", "sys", "user", True)
+    assert done.provider == "openrouter"
+    assert done.fallback
+    assert router.breakers["nvidia"].allow(clock.now())
+
+
+def test_spike_accepts_trader_json_and_rejects_a_missing_model() -> None:
+    from tradedesk.llm.spike import catalog_has_model, completion_reason
+
+    catalog = {"data": [{"id": "meta-llama/llama-3.3-70b-instruct"}]}
+    assert catalog_has_model(catalog, "meta-llama/llama-3.3-70b-instruct")
+    assert not catalog_has_model(catalog, "latest")
+    raw = '{"action":"LONG","entry_type":"MARKET","entry_price":4376,"stop_loss":4368,"take_profit":[4400],"rationale":"bias"}'
+    assert completion_reason(raw) is None
+    assert completion_reason("not json") == "json_invalid"
+    recorded = Bundle().llm["spike"]
+    assert recorded["model"] == "meta-llama/llama-3.3-70b-instruct"
+    assert recorded["json_mode"] is True
+    assert Bundle().llm["verified"]["openrouter"] is True
+    assert Bundle().llm["verified"]["nvidia"] is False
+
+
 def test_graph_returns_structured_decision() -> None:
     prompts: list[tuple[str, str]] = []
 

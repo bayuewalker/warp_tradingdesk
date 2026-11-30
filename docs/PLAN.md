@@ -79,7 +79,7 @@ The trader and the portfolio manager must return JSON validated by Pydantic. Ups
 
 Provider order is NVIDIA (`https://integrate.api.nvidia.com/v1`), then OpenRouter (`https://openrouter.ai/api/v1`). Failover on HTTP 429, 5xx, a 60 second timeout, or a schema miss after one retry. The circuit opens after three consecutive failures and stays open for five minutes. A signal that used any fallback call is tagged `model_path = fallback`.
 
-Model ids in `config/llm.yaml` are pinned and marked unverified. Phase 0 still has to confirm them against `/v1/models` and a JSON-mode spike before a soak. Do not replace them with `latest`.
+Model ids in `config/llm.yaml` stay pinned. Do not replace them with `latest`. On 2026-11-30 the OpenRouter id `meta-llama/llama-3.3-70b-instruct` was in `/v1/models` and returned trader JSON under `response_format: json_object`. Probes that day used 424 tokens. The daily cap remains 2,000,000 tokens. NVIDIA is still unverified because `NVIDIA_API_KEY` was not available; `OPENROUTER_API_KEY` is the agent secret this check used. A missing primary key is skipped and does not open the circuit. A live OpenRouter call is still `model_path=fallback` until NVIDIA is configured.
 
 ## Paper outcomes
 
