@@ -16,6 +16,7 @@ export type Signal = {
   confidence: number;
   rank: number;
   status: string;
+  created_at?: string;
   rationale: Record<string, string>;
   flags: Record<string, unknown>;
   agents: { mode: string; model_path: string; risk_votes: Record<string, string> };
