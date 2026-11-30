@@ -18,7 +18,9 @@ const ROLES = [
   { id: "portfolio", label: "PORTFOLIO", color: "#00d4aa" },
 ] as const;
 
-const OPEN_STATUSES = new Set(["PUBLISHED", "HELD", "PENDING_ENTRY", "OPEN", "TP1_HIT"]);
+const PENDING_STATUSES = new Set(["PUBLISHED", "HELD", "PENDING_ENTRY"]);
+const OPEN_STATUSES = new Set(["OPEN", "TP1_HIT"]);
+const ENDED_STATUSES = new Set(["EXPIRED", "INVALIDATED"]);
 
 function App() {
   const [desk, setDesk] = useState<Desk | null>(null);
@@ -80,8 +82,11 @@ function App() {
 
   const offline = desk === null;
   const ticks = desk ? tickerRows(desk) : [];
+  const pending = signals.filter((row) => PENDING_STATUSES.has(row.status));
   const open = signals.filter((row) => OPEN_STATUSES.has(row.status));
-  const closed = signals.filter((row) => !OPEN_STATUSES.has(row.status));
+  const closed = signals.filter((row) => row.status.startsWith("CLOSED"));
+  const ended = signals.filter((row) => ENDED_STATUSES.has(row.status));
+  const other = signals.filter((row) => !PENDING_STATUSES.has(row.status) && !OPEN_STATUSES.has(row.status) && !row.status.startsWith("CLOSED") && !ENDED_STATUSES.has(row.status));
 
   return (
     <div className="shell">
@@ -160,8 +165,10 @@ function App() {
         {offline || !desk ? <p className="empty">No feed connected.</p> : <Rules desk={desk} />}
       </section>
       <section className="panel">
-        <h2>Positions {offline ? "" : `· ${signals.length}`}</h2>
-        {offline ? <p className="empty">No feed connected.</p> : <Positions open={open} closed={closed} onPick={setSelected} selected={current?.short_id ?? ""} />}
+        <h2>Positions</h2>
+        {offline ? <p className="empty">No feed connected.</p> : (
+          <Positions pending={pending} open={open} closed={closed} ended={ended} other={other} onPick={setSelected} selected={current?.short_id ?? ""} />
+        )}
       </section>
       <p className="foot">Reference levels from the desk API. This page cannot place an order.</p>
     </div>
@@ -215,16 +222,35 @@ function Rules({ desk }: { desk: Desk }) {
   );
 }
 
-function Positions({ open, closed, onPick, selected }: { open: Signal[]; closed: Signal[]; onPick: (id: string) => void; selected: string }) {
-  if (open.length === 0 && closed.length === 0) {
+function Positions({ pending, open, closed, ended, other, onPick, selected }: {
+  pending: Signal[];
+  open: Signal[];
+  closed: Signal[];
+  ended: Signal[];
+  other: Signal[];
+  onPick: (id: string) => void;
+  selected: string;
+}) {
+  if (pending.length + open.length + closed.length + ended.length + other.length === 0) {
     return <p className="empty">No published signals yet.</p>;
   }
+  const groups = [
+    ["Pending", pending, "No pending setups."],
+    ["Open", open, "No open positions."],
+    ["Closed", closed, "No closed outcomes."],
+    ["Ended", ended, "No expired or invalidated signals."],
+    ...(other.length > 0 ? [["Other", other, ""] as [string, Signal[], string]] : []),
+  ] as [string, Signal[], string][];
   return (
     <>
-      <h3>Open · {open.length}</h3>
-      {open.length === 0 ? <p className="empty">No open signals.</p> : open.map((row) => <PositionRow key={row.short_id} row={row} active={row.short_id === selected} onPick={onPick} />)}
-      <h3>Closed · {closed.length}</h3>
-      {closed.length === 0 ? <p className="empty">No closed signals yet.</p> : closed.map((row) => <PositionRow key={row.short_id} row={row} active={row.short_id === selected} onPick={onPick} />)}
+      {groups.map(([title, rows, empty]) => (
+        <div key={title}>
+          <h3>{title} · {rows.length}</h3>
+          {rows.length === 0 ? <p className="empty">{empty}</p> : rows.map((row) => (
+            <PositionRow key={row.short_id} row={row} active={row.short_id === selected} onPick={onPick} />
+          ))}
+        </div>
+      ))}
     </>
   );
 }
