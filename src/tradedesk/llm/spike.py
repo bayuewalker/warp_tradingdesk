@@ -20,18 +20,9 @@ def catalog_has_model(body: dict[str, Any], model: str) -> bool:
 
 
 def completion_reason(content: str) -> str | None:
-    try:
-        parsed = json.loads(content)
-    except json.JSONDecodeError:
-        return "json_invalid"
-    if not isinstance(parsed, dict):
-        return "json_invalid"
-    if parsed.get("action") not in {"LONG", "SHORT", "NO_TRADE"}:
-        return "trader_schema"
-    targets = parsed.get("take_profit")
-    if not isinstance(targets, list) or not targets:
-        return "trader_schema"
-    return None
+    from tradedesk.agents.graph import trader_json_reason
+
+    return trader_json_reason(content)
 
 
 def probe_provider(base_url: str, key: str, model: str, provider: str) -> dict[str, Any]:

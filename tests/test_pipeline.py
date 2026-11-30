@@ -270,6 +270,7 @@ def test_spike_accepts_trader_json_and_rejects_a_missing_model() -> None:
     raw = '{"action":"LONG","entry_type":"MARKET","entry_price":4376,"stop_loss":4368,"take_profit":[4400],"rationale":"bias"}'
     assert completion_reason(raw) is None
     assert completion_reason("not json") == "json_invalid"
+    assert completion_reason('{"action":"LONG","take_profit":[4400]}') == "trader_schema"
     recorded = Bundle().llm["spike"]
     assert recorded["model"] == "meta-llama/llama-3.3-70b-instruct"
     assert recorded["json_mode"] is True

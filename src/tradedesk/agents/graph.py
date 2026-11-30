@@ -77,6 +77,25 @@ class _TradeJson(BaseModel):
     rationale: str = ""
 
 
+def trader_json_reason(content: str) -> str | None:
+    """None when the text is JSON the runtime trader schema can load."""
+    try:
+        parsed = json.loads(content)
+    except json.JSONDecodeError:
+        return "json_invalid"
+    try:
+        trade = _TradeJson.model_validate(parsed)
+    except ValidationError:
+        return "trader_schema"
+    if trade.action not in {"LONG", "SHORT", "NO_TRADE"}:
+        return "trader_schema"
+    if trade.entry_type not in {"LIMIT", "MARKET"}:
+        return "trader_schema"
+    if not trade.take_profit:
+        return "trader_schema"
+    return None
+
+
 class _VoteJson(BaseModel):
     vote: Vote
 
