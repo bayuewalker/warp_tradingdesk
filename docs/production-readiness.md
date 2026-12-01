@@ -93,9 +93,16 @@ GitHub Actions on this account has been failing in about two seconds with an emp
 - CI runs the frontend unit tests.
 - Regression tests cover each of those, plus the XAU fixture lifecycle.
 
-## 9. Remaining blockers
+## 9. Database
+
+The current database is SQLAlchemy, not a Supabase client. Local and tests use sqlite. Production previously accepted any non-sqlite URL. It now requires a Supabase Postgres URL. API, worker, and bot all open `DATABASE_URL`. The frontend has no database client and no Supabase key.
+
+`DATABASE_URL`, `DATABASE_MIGRATION_URL`, `SUPABASE_URL`, and the Supabase key names were unset in this workspace, so a live connection was not made. No production data was copied or deleted. The architecture, free-plan limits checked on 2026-12-01, and the backup limits are in `docs/database.md`.
+
+## 10. Remaining blockers
 
 - The Fly app revision was not confirmed. There is no deploy workflow, and this PR must not be deployed from the audit.
+- `DATABASE_URL` is unset here, so the Supabase project was not opened. Set the session-pooler URL on Fly before the first migration. Do not paste it into the repo.
 - Live XAU candles are not on TradingView yet. The fixture test is the paper-lifecycle evidence.
 - NVIDIA has not been called live. The pinned id is unverified. OpenRouter was verified on 2026-11-30.
 - Live Telegram delivery is unverified.

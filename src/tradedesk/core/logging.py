@@ -6,7 +6,21 @@ from typing import Any
 
 import structlog
 
-_SECRET_KEYS = {"authorization", "token", "api_key", "password", "secret", "nvidia_api_key", "openrouter_api_key"}
+_SECRET_KEYS = {
+    "authorization",
+    "token",
+    "api_key",
+    "password",
+    "secret",
+    "nvidia_api_key",
+    "openrouter_api_key",
+    "database_url",
+    "database_migration_url",
+    "redis_url",
+    "telegram_bot_token",
+    "service_role",
+    "service_role_key",
+}
 
 
 def _redact(_logger: Any, _method: str, event: MutableMapping[str, Any]) -> Mapping[str, Any]:

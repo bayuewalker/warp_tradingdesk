@@ -14,7 +14,10 @@ target_metadata = Base.metadata
 
 
 def database_url() -> str:
-    """Prefer the process database. The value is a connection target, never a log line."""
+    """Prefer the migration URL, then the app URL. The value is a connection target, never a log line."""
+    direct = os.environ.get("DATABASE_MIGRATION_URL", "").strip()
+    if direct:
+        return direct
     configured = os.environ.get("DATABASE_URL", "").strip()
     if configured:
         return configured

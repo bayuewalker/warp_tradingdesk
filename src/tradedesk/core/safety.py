@@ -1,6 +1,15 @@
 from __future__ import annotations
 
+from urllib.parse import urlparse
+
 from tradedesk.core.settings import Settings
+
+
+def _supabase_postgres(url: str) -> bool:
+    if not url.startswith("postgresql"):
+        return False
+    host = (urlparse(url).hostname or "").lower()
+    return host.endswith(".supabase.co") or host.endswith(".pooler.supabase.com") or host.endswith(".supabase.com")
 
 
 def execution_errors(settings: Settings) -> list[str]:
@@ -29,8 +38,8 @@ def production_errors(settings: Settings) -> list[str]:
         errors.append("OPENROUTER_API_KEY is required in production")
     if not settings.admin_api_token:
         errors.append("ADMIN_API_TOKEN is required in production")
-    if not settings.database_url or settings.database_url.startswith("sqlite"):
-        errors.append("DATABASE_URL must be a non-sqlite database in production")
+    if not _supabase_postgres(settings.database_url):
+        errors.append("DATABASE_URL must be a Supabase Postgres URL in production")
     if not settings.redis_url:
         errors.append("REDIS_URL is required in production")
     return errors

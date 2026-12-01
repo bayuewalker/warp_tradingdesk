@@ -7,16 +7,17 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine, inspect, select
 
+from tradedesk.core.logging import _redact
 from tradedesk.core.safety import production_errors
 from tradedesk.core.schemas import Candle
 from tradedesk.core.settings import Settings
 from tradedesk.jobs.worker import cycle_job_id, startup
 from tradedesk.notify.outbox import RecordingSender, deliver
 from tradedesk.outcomes.track import track_outcomes
-from tradedesk.store import Repository, init_database
+from tradedesk.store import Repository, capacity_warning, init_database, postgres_engine_options
 
 
-def test_production_refuses_sqlite_and_a_missing_queue() -> None:
+def test_production_requires_supabase_postgres() -> None:
     settings = Settings(
         app_env="production",
         agent_backend="graph",
@@ -29,6 +30,10 @@ def test_production_refuses_sqlite_and_a_missing_queue() -> None:
     errors = production_errors(settings)
     assert any(item.startswith("DATABASE_URL") for item in errors)
     assert any(item.startswith("REDIS_URL") for item in errors)
+    neon = settings.model_copy(update={"database_url": "postgresql://app:redacted@ep.neon.tech:5432/desk", "redis_url": "redis://queue"})
+    assert any(item.startswith("DATABASE_URL") for item in production_errors(neon))
+    supabase = neon.model_copy(update={"database_url": "postgresql://postgres.ref:redacted@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"})
+    assert not any(item.startswith("DATABASE_URL") for item in production_errors(supabase))
 
 
 def test_alembic_upgrade_uses_database_url(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -40,8 +45,36 @@ def test_alembic_upgrade_uses_database_url(tmp_path: Path, monkeypatch: pytest.M
     command.upgrade(Config("alembic.ini"), "head")
     engine = create_engine(f"sqlite:///{target}")
     tables = set(inspect(engine).get_table_names())
+    indexes = {index["name"] for index in inspect(engine).get_indexes("signal_events")}
     engine.dispose()
     assert {"signals", "outcomes", "notifications", "cycles", "alembic_version"} <= tables
+    assert "ix_signal_events_lookup" in indexes
+
+
+def test_supabase_pool_stays_inside_the_free_plan() -> None:
+    session = postgres_engine_options("postgresql://postgres.ref:redacted@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres")
+    assert session["pool_size"] == 2
+    assert session["max_overflow"] == 0
+    connect_args = session["connect_args"]
+    assert isinstance(connect_args, dict)
+    assert connect_args["sslmode"] == "require"
+    transaction = postgres_engine_options("postgresql://postgres.ref:redacted@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres")
+    assert transaction["pool_size"] == 1
+    transaction_args = transaction["connect_args"]
+    assert isinstance(transaction_args, dict)
+    assert transaction_args["prepare_threshold"] is None
+    assert capacity_warning(None) is None
+    assert capacity_warning(1000) is None
+    assert capacity_warning(400 * 1024 * 1024) is not None
+    assert "500 MB" in str(capacity_warning(500 * 1024 * 1024))
+
+
+def test_logs_redact_the_database_url() -> None:
+    event = {"database_url": "postgresql://postgres:redacted@db.example.supabase.co:5432/postgres", "status": "ok"}
+    cleaned = _redact(None, "info", event)
+    assert cleaned["database_url"] == "[redacted]"
+    assert "supabase.co" not in str(cleaned["database_url"])
+    assert cleaned["status"] == "ok"
 
 
 def test_worker_startup_records_an_idle_heartbeat(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
