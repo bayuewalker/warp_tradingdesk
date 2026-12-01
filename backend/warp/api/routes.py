@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
@@ -14,6 +15,7 @@ from warp.api.security import AdminDep, client_key
 from warp.queue import postgres as queue
 
 router = APIRouter(prefix="/api/v1")
+log = logging.getLogger("warp.api")
 
 
 def _pool(request: Request) -> ConnectionPool[Any]:
@@ -34,22 +36,49 @@ def _kill_switch(pool: ConnectionPool[Any]) -> dict[str, Any]:
     return {"enabled": bool(row[0]), "reason": row[1], "updated_by": row[2], "updated_at": row[3].isoformat()}
 
 
+PROCESS_ALIVE_S = 120
+
+
+def _process_summary(pool: ConnectionPool[Any]) -> list[dict[str, Any]]:
+    """Aggregate heartbeats per group: alive instance count and whether a scheduler leader is alive (no ids)."""
+    with pool.connection() as conn:
+        rows = conn.execute(
+            """select process_group,
+                      count(*) filter (where last_seen_at > now() - make_interval(secs => %s)) as alive,
+                      bool_or(coalesce((details ->> 'leader')::boolean, false)
+                              and last_seen_at > now() - make_interval(secs => %s)) as leader,
+                      max(last_seen_at) as last_seen_at
+                 from public.heartbeats group by process_group order by process_group""",
+            (PROCESS_ALIVE_S, PROCESS_ALIVE_S),
+        ).fetchall()
+    out = []
+    for group, alive, leader, seen in rows:
+        item: dict[str, Any] = {"group": group, "alive": int(alive), "last_seen_at": seen.isoformat()}
+        if group == "scheduler":
+            item["leader"] = bool(leader)
+        out.append(item)
+    return out
+
+
 @router.get("/status")
 def public_status(request: Request) -> dict[str, Any]:
-    """Public, non-sensitive desk status (§12: no agent traces or secrets)."""
+    """Public, non-sensitive desk status (§12: no agent traces, instance ids or secrets)."""
     pool: ConnectionPool[Any] | None = request.app.state.pool
     kill: dict[str, Any] | None = None
+    processes: list[dict[str, Any]] | None = None
     if pool is not None:
         try:
             kill = {"enabled": _kill_switch(pool)["enabled"]}
-        except Exception:  # status must stay available when the DB is not
-            kill = None
+            processes = _process_summary(pool)
+        except Exception as exc:  # status must stay available when the DB is not
+            log.warning("status: database unavailable", extra={"error": type(exc).__name__})
     return {
         "service": "warp-api",
         "version": __version__,
         "mode": "SIGNALS_ONLY",
         "execution": "DISABLED",
         "publication_kill_switch": kill,
+        "processes": processes,
     }
 
 
@@ -57,6 +86,23 @@ def public_status(request: Request) -> dict[str, Any]:
 def admin_queue(request: Request, _: AdminDep) -> dict[str, Any]:
     with _pool(request).connection() as conn:
         return queue.stats(conn)
+
+
+@router.get("/admin/processes")
+def admin_processes(request: Request, _: AdminDep) -> dict[str, Any]:
+    """Process-group heartbeats (§11): who is alive, and which scheduler instance holds the leader lock."""
+    with _pool(request).connection() as conn:
+        rows = conn.execute(
+            """select process_group, instance_id, last_seen_at, details,
+                      extract(epoch from now() - last_seen_at)::float8 as age_s
+                 from public.heartbeats order by process_group, instance_id"""
+        ).fetchall()
+    return {
+        "processes": [
+            {"group": g, "instance_id": i, "last_seen_at": seen, "age_s": round(age, 1), "details": d}
+            for g, i, seen, d, age in rows
+        ]
+    }
 
 
 class KillSwitchRequest(BaseModel):

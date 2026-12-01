@@ -43,13 +43,14 @@ There is no order, fill, position, or broker path anywhere in the MVP.
 
 | Group | Entrypoint | MVP deploy state |
 | --- | --- | --- |
-| web (`api`) | `warp.entrypoints.web` (uvicorn) | Deployed in M0 with `/healthz` only |
+| web (`api`) | `warp.entrypoints.web` (uvicorn) | Deployed: `/healthz`, `/readyz`, status, admin API (M1) |
+| worker | `warp.entrypoints.worker` | Deployed (PR-008): generic Postgres-queue worker; internal `/healthz` on 8081 |
 | scanner | `warp.entrypoints.scanner` | Commented placeholder until M2 |
 | orchestrator | `warp.entrypoints.orchestrator` | Placeholder until M3 |
 | ai-worker | `warp.entrypoints.ai_worker` | Placeholder until M3 |
 | signal-worker | `warp.entrypoints.signal_worker` | Placeholder until M4 (risk + lifecycle only, no paper jobs) |
 | telegram | `warp.entrypoints.telegram` | Placeholder until M5; exactly 1 machine |
-| scheduler | `warp.entrypoints.scheduler` | Placeholder until M1; exactly 1 machine + advisory lock |
+| scheduler | `warp.entrypoints.scheduler` | Deployed (PR-008): exactly 1 machine + advisory-lock leader; internal `/healthz` on 8081 |
 | monitor | `warp.entrypoints.monitor` | Placeholder until M5 |
 
 ## Boundaries

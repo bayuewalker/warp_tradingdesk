@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { App, MODE_LABEL } from "./App";
+import { App, MODE_LABEL, describeProcess } from "./App";
 import { VIEWS } from "./views";
 
 afterEach(() => {
@@ -69,5 +69,48 @@ describe("App shell", () => {
     stubFetch(() => Promise.resolve(new Response("", { status: 503 })));
     render(<App />);
     expect(await screen.findByText(/API unreachable \(HTTP 503\)/)).toBeInTheDocument();
+  });
+
+  it("renders process groups and publication state from /api/v1/status", async () => {
+    const status = {
+      mode: "SIGNALS_ONLY",
+      execution: "DISABLED",
+      publication_kill_switch: { enabled: false },
+      processes: [
+        { group: "scheduler", alive: 1, leader: true, last_seen_at: "2026-12-01T14:00:00+00:00" },
+        { group: "worker", alive: 1, last_seen_at: "2026-12-01T14:00:00+00:00" },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        url === "/api/v1/status"
+          ? Promise.resolve(new Response(JSON.stringify(status), { status: 200 }))
+          : Promise.reject(new Error("offline")),
+      ),
+    );
+    render(<App />);
+    expect(await screen.findByText("1 alive · leader held")).toBeInTheDocument();
+    expect(screen.getByText("active")).toBeInTheDocument();
+    expect(screen.getByText("none published yet")).toBeInTheDocument();
+  });
+
+  it("shows empty states, not fake data, before any heartbeat", async () => {
+    const status = { publication_kill_switch: null, processes: null };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        url === "/api/v1/status"
+          ? Promise.resolve(new Response(JSON.stringify(status), { status: 200 }))
+          : Promise.reject(new Error("offline")),
+      ),
+    );
+    render(<App />);
+    expect(await screen.findByText("no heartbeats yet")).toBeInTheDocument();
+    expect(screen.getByText("unknown")).toBeInTheDocument();
+  });
+
+  it("describes a scheduler without a leader", () => {
+    expect(describeProcess({ group: "scheduler", alive: 0, leader: false, last_seen_at: "" })).toBe("0 alive · leader none");
   });
 });

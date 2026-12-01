@@ -39,6 +39,11 @@ class Settings(BaseSettings):
 
     TRADINGVIEW_WEBHOOK_SECRET: SecretStr | None = None
 
+    # Deriv (ADR-008): optional and intentionally UNUSED. M2 reads XAU/FX candles from the unauthenticated public
+    # WebSocket only; the token sees a REAL account and must never be sent (see warp.market.deriv).
+    DERIV_API_TOKEN: SecretStr | None = None
+    DERIV_APP_ID: str | None = None
+
     # Execution flags: every one must stay false in the signals-only MVP (ADR-005).
     PAPER_TRADING_ENABLED: bool = False
     LIVE_EXECUTION_ENABLED: bool = False

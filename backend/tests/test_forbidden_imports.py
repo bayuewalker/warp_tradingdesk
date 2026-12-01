@@ -19,6 +19,7 @@ FORBIDDEN = {
     "redis": "Redis (ADR-003)",
     "arq": "Arq/Redis (ADR-003)",
     "aioredis": "Redis (ADR-003)",
+    "deriv_api": "Deriv SDK with trading calls (ADR-008)",
 }
 
 
