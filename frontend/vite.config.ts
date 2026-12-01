@@ -1,16 +1,9 @@
-import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
 
+// The built shell is served by the api process from the same origin (see Dockerfile).
 export default defineConfig({
-  base: process.env.PAGES_BASE || "/",
+  base: "/",
   plugins: [react()],
-  server: {
-    port: 5173,
-    proxy: {
-      "/api": "http://127.0.0.1:8080",
-      "/admin": "http://127.0.0.1:8080",
-      "/healthz": "http://127.0.0.1:8080",
-      "/ws": { target: "http://127.0.0.1:8080", ws: true },
-    },
-  },
+  server: { proxy: { "/healthz": "http://localhost:8080" } },
 });

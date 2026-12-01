@@ -1,36 +1,50 @@
-app = "tradedesk-prod"
+# W.A.R.P on Fly.io (Blueprint §11). One image; process groups are entrypoints of it.
+# M0 deploys only the `api` group (health + dashboard shell). It boots with no database and no Redis (ADR-003).
+# Secrets (DATABASE_URL, NVIDIA_API_KEY, OPENROUTER_API_KEY, TELEGRAM_BOT_TOKEN, TRADINGVIEW_WEBHOOK_SECRET)
+# are set only with `fly secrets set`, never in this file.
+
+app = "warp-tradingdesk"
 primary_region = "sin"
 
 [build]
-dockerfile = "Dockerfile"
+  dockerfile = "Dockerfile"
 
-[deploy]
-release_command = "alembic upgrade head"
+[env]
+  APP_ENV = "production"
+  LOG_LEVEL = "INFO"
+  # Signals-only MVP (ADR-005): every execution flag is false; the process refuses to start otherwise.
+  PAPER_TRADING_ENABLED = "false"
+  LIVE_EXECUTION_ENABLED = "false"
+  MT5_EXECUTION_ENABLED = "false"
+  THREECOMMAS_EXECUTION_ENABLED = "false"
 
 [processes]
-api = "uvicorn tradedesk.api.main:app --host 0.0.0.0 --port 8080"
-worker = "arq tradedesk.jobs.worker.WorkerSettings"
-scheduler = "arq tradedesk.jobs.scheduler.SchedulerSettings"
-bot = "python -m tradedesk.bot.main"
+  api = "python -m warp.entrypoints.web"
+  # Placeholders until their milestone; enable one group per PR (§11, PR-008).
+  # scanner = "python -m warp.entrypoints.scanner"              # M2
+  # orchestrator = "python -m warp.entrypoints.orchestrator"    # M3
+  # ai-worker = "python -m warp.entrypoints.ai_worker"          # M3
+  # signal-worker = "python -m warp.entrypoints.signal_worker"  # M4
+  # telegram = "python -m warp.entrypoints.telegram"            # M5, exactly 1 machine
+  # scheduler = "python -m warp.entrypoints.scheduler"          # M1, exactly 1 machine + advisory lock
+  # monitor = "python -m warp.entrypoints.monitor"              # M5
 
 [http_service]
-processes = ["api"]
-internal_port = 8080
-force_https = true
-auto_stop_machines = "off"
-min_machines_running = 1
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["api"]
 
-[[http_service.checks]]
-path = "/healthz"
-interval = "15s"
-timeout = "3s"
-
-[[vm]]
-processes = ["api", "scheduler", "bot"]
-size = "shared-cpu-1x"
-memory = "512mb"
+  [[http_service.checks]]
+    method = "GET"
+    path = "/healthz"
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "10s"
 
 [[vm]]
-processes = ["worker"]
-size = "shared-cpu-2x"
-memory = "1gb"
+  processes = ["api"]
+  size = "shared-cpu-1x"
+  memory = "512mb"

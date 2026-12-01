@@ -14,3 +14,5 @@ frontend/dist/
 .DS_Store
 *.egg-info/
 .python-version
+frontend/*.tsbuildinfo
+coverage.xml

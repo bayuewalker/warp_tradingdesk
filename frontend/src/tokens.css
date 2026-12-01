@@ -1,0 +1,29 @@
+/* Design tokens from boss's Blueprint v1 prototype (blueprint-v1-prototype.html). */
+:root {
+  --bg: #060911;
+  --bg-grid: #0b101d;
+  --panel: #0c1220;
+  --panel-elev: #11192c;
+  --panel-hover: #162038;
+  --line: #1d2842;
+  --line-bright: #2a3a5e;
+  --blue: #3b82f6;
+  --blue-dim: #3b82f624;
+  --cyan: #22d3ee;
+  --cyan-dim: #22d3ee1f;
+  --green: #10b981;
+  --green-dim: #10b98122;
+  --red: #f43f5e;
+  --red-dim: #f43f5e24;
+  --amber: #f59e0b;
+  --amber-dim: #f59e0b22;
+  --purple: #a78bfa;
+  --text: #e6ecf8;
+  --text-dim: #94a3b8;
+  --muted: #64748b;
+  --radius: 8px;
+  --radius-sm: 5px;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}

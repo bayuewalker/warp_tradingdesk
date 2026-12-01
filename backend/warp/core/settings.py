@@ -1,0 +1,63 @@
+"""Typed runtime settings using the Blueprint §17 environment names (minus REDIS_URL, ADR-003)."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+PLACEHOLDER_PREFIX = "<"
+
+
+class Settings(BaseSettings):
+    """Process settings. Secrets are ``SecretStr`` so they never render in reprs or logs."""
+
+    model_config = SettingsConfigDict(
+        env_file=None,
+        case_sensitive=True,
+        extra="ignore",
+        frozen=True,
+    )
+
+    APP_ENV: Literal["development", "test", "staging", "production"] = "development"
+    LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+
+    # Optional in M0: the API boots without a database (M1 PR-005 wires it).
+    DATABASE_URL: SecretStr | None = None
+
+    NVIDIA_API_KEY: SecretStr | None = None
+    NVIDIA_BASE_URL: str | None = None
+    NVIDIA_MODEL_DEFAULT: str | None = None
+    OPENROUTER_API_KEY: SecretStr | None = None
+    OPENROUTER_MODEL_DEFAULT: str | None = None
+
+    TELEGRAM_BOT_TOKEN: SecretStr | None = None
+    TELEGRAM_ALLOWED_CHAT_IDS: str | None = None
+
+    TRADINGVIEW_WEBHOOK_SECRET: SecretStr | None = None
+
+    # Execution flags: every one must stay false in the signals-only MVP (ADR-005).
+    PAPER_TRADING_ENABLED: bool = False
+    LIVE_EXECUTION_ENABLED: bool = False
+    MT5_EXECUTION_ENABLED: bool = False
+    THREECOMMAS_EXECUTION_ENABLED: bool = False
+
+    # Non-secret: directory holding the built dashboard shell, served by the api when present.
+    FRONTEND_DIST_DIR: str | None = None
+
+    @property
+    def model_ids_verified(self) -> bool:
+        """False until both default model ids are set to non-placeholder values (ADR-006)."""
+        ids = (self.NVIDIA_MODEL_DEFAULT, self.OPENROUTER_MODEL_DEFAULT)
+        return all(i is not None and i.strip() != "" and not i.startswith(PLACEHOLDER_PREFIX) for i in ids)
+
+    @property
+    def database_configured(self) -> bool:
+        return self.DATABASE_URL is not None and self.DATABASE_URL.get_secret_value().strip() != ""
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()
