@@ -72,6 +72,7 @@
     "JobType": {
       "enum": [
         "SCREEN_UNIVERSE",
+        "REFRESH_MARKET",
         "ANALYZE_CANDIDATE",
         "RUN_AGENT",
         "VALIDATE_SIGNAL",

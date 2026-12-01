@@ -12,6 +12,10 @@ from typing import Any
 _SECRET_KEY = re.compile(r"(token|secret|password|api_key|apikey|authorization|database_url)", re.IGNORECASE)
 _RESERVED = set(logging.LogRecord("", 0, "", 0, "", None, None).__dict__) | {"message", "asctime", "color_message"}
 REDACTED = "[REDACTED]"
+# Telegram bot tokens travel in the URL path (/bot<id>:<secret>/...): scrub them from any message text.
+_URL_TOKEN = re.compile(r"/bot\d+:[A-Za-z0-9_-]+")
+# HTTP client loggers print full request URLs at INFO; keep them at WARNING (§12 never log secrets).
+QUIET_LOGGERS = ("httpx", "httpcore", "websockets")
 
 
 def redact(fields: dict[str, Any]) -> dict[str, Any]:
@@ -25,11 +29,11 @@ class JsonFormatter(logging.Formatter):
             "ts": datetime.fromtimestamp(record.created, UTC).isoformat(),
             "level": record.levelname,
             "logger": record.name,
-            "msg": record.getMessage(),
+            "msg": _URL_TOKEN.sub("/bot" + REDACTED, record.getMessage()),
             **redact(extra),
         }
         if record.exc_info:
-            payload["exc"] = self.formatException(record.exc_info)
+            payload["exc"] = _URL_TOKEN.sub("/bot" + REDACTED, self.formatException(record.exc_info))
         return json.dumps(payload, default=str)
 
 
@@ -39,3 +43,5 @@ def configure_logging(level: str = "INFO") -> None:
     root = logging.getLogger()
     root.handlers[:] = [handler]
     root.setLevel(level)
+    for name in QUIET_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)

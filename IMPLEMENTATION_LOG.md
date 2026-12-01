@@ -99,3 +99,16 @@ Append-only. Newest entries at the bottom. Times are WIB (UTC+7).
 - Dashboard: the api serves the built desk at `/` (prototype styling, `SIGNALS ONLY · NO EXECUTION`). A Desk Status card
   reads the public `/api/v1/status` (publication kill switch, per-group alive counts, scheduler leader) every 30 s.
   `/api/v1/status` now carries an aggregated `processes` summary (no instance ids). No fake data: empty states only.
+
+## 2026-12-01 — M2 signal pipeline (PR-009…019 + PR-025 consolidated)
+- PR-008 merged as #18 (`f7329f6`), Fly release v9.
+- Migration `0004_market_data`: `candles`, `market_snapshots` (RLS + viewer read), job type `REFRESH_MARKET`.
+- `warp.market`: symbol registry (XAU, EUR/GBP/JPY, BTC/ETH/SOL), Deriv public WS candles through the ADR-008 guard
+  (market data only), Binance public klines/bookTicker, TradingView public scanner, indicators, screener → candidate_events
+  + DETECTED signals + ANALYZE_CANDIDATE jobs.
+- `warp.providers.llm`: NVIDIA → OpenRouter router with per-day call/token caps; ids verified live (ADR-009).
+- `warp.agents` + `warp.orchestration.graph`: VANTAGE/ATLAS/AEGIS (LLM, schema-validated), ORACLE/QUANT/SENTINEL/COMMANDER
+  deterministic; backend levels and R:R; `warp.risk.engine` policy `risk-policy-2026.12-v1` (R:R ≥ 2).
+- `warp.signals`: transitions with signal_events, ranked publish → outbox → DELIVER_OUTBOX; expiry/invalidation sweep.
+- `warp.delivery.telegram`: allow-listed chats, rate limits, kill switch defers, audit `SIGNAL_SENT`.
+- Scheduler enqueues refresh (1 min) and screen (15 min) when `PIPELINE_ENABLED`.

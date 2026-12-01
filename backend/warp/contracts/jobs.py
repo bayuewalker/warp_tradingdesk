@@ -13,6 +13,7 @@ from warp.contracts.base import ContractModel, SchemaVersion, UtcDatetime
 
 class JobType(StrEnum):
     SCREEN_UNIVERSE = "SCREEN_UNIVERSE"
+    REFRESH_MARKET = "REFRESH_MARKET"
     ANALYZE_CANDIDATE = "ANALYZE_CANDIDATE"
     RUN_AGENT = "RUN_AGENT"
     VALIDATE_SIGNAL = "VALIDATE_SIGNAL"
