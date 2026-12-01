@@ -25,6 +25,8 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: PostgreSQL server binaries (integration tests)
+        run: sudo apt-get update && sudo apt-get install -y postgresql
       - name: Install
         run: make install
       - name: make check
