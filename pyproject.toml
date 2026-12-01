@@ -62,7 +62,7 @@ src = ["backend"]
 select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "SIM", "RUF", "N", "PT", "TID"]
 
 [tool.ruff.lint.per-file-ignores]
-"backend/tests/**" = ["S101", "S105", "S106"]
+"backend/tests/**" = ["S101", "S105", "S106", "S311"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "MetaTrader5".msg = "No broker clients in the signals-only MVP (ADR-005)."

@@ -14,8 +14,8 @@ Legacy frozen at tag `legacy-v0` → `9fd79a1`.
 | PR-002 | M0 | Monorepo scaffold | Merged (#12, 1727574) |
 | PR-003 | M0 | CI / lint / type / test | Merged (#13, ff74e65) |
 | PR-004 | M0 | Canonical contracts + lifecycle | Merged (#14, beb5e6d) |
-| PR-005 | M1 | DB migrations / RLS | In review |
-| PR-006 | M1 | Postgres job queue (ADR-003, replaces Redis queue) | Not started |
+| PR-005 | M1 | DB migrations / RLS | Merged (#15, 9ffb16b); applied to Supabase |
+| PR-006 | M1 | Postgres job queue (ADR-003, replaces Redis queue) | In review |
 | PR-007 | M1 | API / auth / health | Not started |
 | PR-008 | M1 | Fly process groups | Not started |
 | PR-009 | M2 | Symbol registry | Not started |

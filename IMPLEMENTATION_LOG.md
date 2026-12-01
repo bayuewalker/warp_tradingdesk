@@ -55,3 +55,15 @@ Append-only. Newest entries at the bottom. Times are WIB (UTC+7).
 - `warp.db.connection` (psycopg 3, pooler-safe) and the `warp.db.migrate` runner (advisory lock, self-recording
   files). ADR-007.
 - Integration tests run on an ephemeral local PostgreSQL 17 with Supabase role and `auth.jwt()` stubs.
+- PR-005 merged as #15 (`9ffb16b`). `0001_core_schema` was applied to Supabase `yaxvwsskyeanajlaihvh` via MCP
+  `apply_migration` and verified through `pg_tables`, `pg_policies`, `information_schema.columns`, the grants, and the
+  triggers. Fly release v5 was deployed from `9ffb16b`.
+
+## 2026-12-01 — PR-006 Postgres job queue
+- `0002_job_queue.sql` adds the `jobs` table: RLS on, no policy, idempotency key unique, partial claim index, and
+  lease/dead-letter constraints.
+- `warp.queue.postgres`: `enqueue` (idempotent), `claim` (`FOR UPDATE SKIP LOCKED`, lease), `complete`, and `fail`
+  (exponential backoff with full jitter, then DEAD after `max_attempts`). Also `extend_lease`, `reap_expired`, `stats`.
+- `warp.scheduler.leader.LeaderLock`: a single leader via a session advisory lock (needs the session pooler on port
+  5432 or a direct connection).
+- No Redis or Arq (ADR-003). The forbidden-import guard is unchanged.
