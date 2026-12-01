@@ -3,7 +3,8 @@
 Last updated: 2026-12-01 (WIB) · Source of truth: Blueprint v1.0 (ADR-001) · MVP: signals only (ADR-005)
 
 ## Phase
-**M0 Foundation** (PR-001 … PR-004). Legacy frozen at tag `legacy-v0` → `9fd79a1`.
+**M1 Infrastructure** (PR-005 … PR-008). M0 complete (PR-001…004 merged; deployed to Fly `warp-tradingdesk` v1).
+Legacy frozen at tag `legacy-v0` → `9fd79a1`.
 
 ## PR status (Blueprint §14)
 
@@ -12,8 +13,8 @@ Last updated: 2026-12-01 (WIB) · Source of truth: Blueprint v1.0 (ADR-001) · M
 | PR-001 | M0 | Repo audit / docs / ADRs | Merged (#11, ea237cd) |
 | PR-002 | M0 | Monorepo scaffold | Merged (#12, 1727574) |
 | PR-003 | M0 | CI / lint / type / test | Merged (#13, ff74e65) |
-| PR-004 | M0 | Canonical contracts + lifecycle | In review |
-| PR-005 | M1 | DB migrations / RLS | Not started |
+| PR-004 | M0 | Canonical contracts + lifecycle | Merged (#14, beb5e6d) |
+| PR-005 | M1 | DB migrations / RLS | In review |
 | PR-006 | M1 | Postgres job queue (ADR-003, replaces Redis queue) | Not started |
 | PR-007 | M1 | API / auth / health | Not started |
 | PR-008 | M1 | Fly process groups | Not started |
@@ -47,6 +48,7 @@ Last updated: 2026-12-01 (WIB) · Source of truth: Blueprint v1.0 (ADR-001) · M
 - ADR-004 Reference repos are patterns only.
 - ADR-005 Signals-only MVP; no execution (live or paper); paper engine deferred to phase 2.
 - ADR-006 NVIDIA primary → OpenRouter fallback; model ids pending verification.
+- ADR-007 Plain-SQL migrations + psycopg 3; RLS on every table; lifecycle enforced by DB triggers.
 
 ## Known limitations
 - GitHub Actions is billing-locked. All gates run locally, and results are pasted into PR bodies.

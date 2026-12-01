@@ -41,3 +41,17 @@ Append-only. Newest entries at the bottom. Times are WIB (UTC+7).
   Every one of the 64 state pairs is tested.
 - JSON Schemas generated into `contracts/` (`schema_version` 1.0). A snapshot test fails on drift.
 - Local: `make check` → ALL GATES PASSED (261 backend tests, 99% coverage; 5 frontend tests).
+
+## 2026-12-01 — M0 deploy
+- PR-004 merged as #14 (`beb5e6d`). Fly app `warp-tradingdesk` (org personal, region `sin`) created and deployed
+  from `beb5e6d`: release v1, one `api` machine. `/healthz` returned 200 and the dashboard shell was served.
+
+## 2026-12-01 — PR-005 DB migrations and RLS
+- `backend/warp/db/migrations/0001_core_schema.sql` creates `candidate_events`, `signals`, `signal_events`,
+  `agent_runs`, `risk_decisions`, `outbox_messages`, `audit_log`, `heartbeats`, `system_controls`, and
+  `warp_schema_migrations`.
+- RLS is enabled on all of them, with read-only `desk_viewer_read` policies on the dashboard-facing tables.
+- DB triggers enforce the §6 lifecycle (MVP states only) and keep the history tables append-only.
+- `warp.db.connection` (psycopg 3, pooler-safe) and the `warp.db.migrate` runner (advisory lock, self-recording
+  files). ADR-007.
+- Integration tests run on an ephemeral local PostgreSQL 17 with Supabase role and `auth.jwt()` stubs.
