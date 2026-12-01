@@ -1,161 +1,98 @@
-import { Fragment, useEffect, useState } from "react";
-import { VIEWS } from "./views";
+import { useCallback, useEffect, useState } from "react";
+import { Card } from "./components";
+import { useDesk, type ConnState } from "./lib/api";
+import type { Ctx } from "./lib/ctx";
+import { NAV } from "./lib/stations";
+import { Agents } from "./views/Agents";
+import { Analytics } from "./views/Analytics";
+import { Desk } from "./views/Desk";
+import { Monitor } from "./views/Monitor";
+import { Overview } from "./views/Overview";
+import { Paper } from "./views/Paper";
+import { Risk } from "./views/Risk";
+import { Screener } from "./views/Screener";
+import { Settings } from "./views/Settings";
+import { Signals } from "./views/Signals";
 
 export const MODE_LABEL = "SIGNALS ONLY · NO EXECUTION";
 
-interface Health {
-  status: string;
-  version: string;
-  mode: string;
-  execution: string;
-  database_configured: boolean;
-}
+// Admin token lives only in this module's memory for the tab session (never persisted, never rendered).
+const session: { token: string | null; toastTimer: number | undefined } = { token: null, toastTimer: undefined };
 
-type HealthState = { kind: "loading" } | { kind: "ok"; data: Health } | { kind: "down"; reason: string };
-
-interface Readiness {
-  status: string;
-  database: { status: string; schema_version?: number; latency_ms?: number };
-}
-
-function useReadiness(): Readiness | null {
-  const [state, setState] = useState<Readiness | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    // /readyz answers 503 with a JSON body when not ready; both are real states worth showing.
-    fetch("/readyz", { headers: { Accept: "application/json" } })
-      .then(async (res) => (await res.json()) as Readiness)
-      .then((data) => {
-        if (!cancelled) setState(data);
-      })
-      .catch(() => {
-        if (!cancelled) setState({ status: "unreachable", database: { status: "unknown" } });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  return state;
-}
-
-function describeDb(r: Readiness | null): string {
-  if (r === null) return "checking…";
-  const db = r.database;
-  if (db.status !== "ok") return db.status.replace("_", " ");
-  return `ok · schema v${db.schema_version ?? "?"} · ${db.latency_ms ?? "?"} ms`;
-}
-
-function useHealth(): HealthState {
-  const [state, setState] = useState<HealthState>({ kind: "loading" });
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/healthz", { headers: { Accept: "application/json" } })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = (await res.json()) as Health;
-        if (!cancelled) setState({ kind: "ok", data });
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setState({ kind: "down", reason: err instanceof Error ? err.message : "unreachable" });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  return state;
-}
-
-export interface ProcessSummary {
-  group: string;
-  alive: number;
-  leader?: boolean;
-  last_seen_at: string;
-}
-
-interface DeskStatus {
-  publication_kill_switch?: { enabled: boolean } | null;
-  processes?: ProcessSummary[] | null;
-}
-
-type DeskState = { kind: "loading" } | { kind: "ok"; data: DeskStatus } | { kind: "down" };
-
-const STATUS_REFRESH_MS = 30_000;
-
-function useDeskStatus(): DeskState {
-  const [state, setState] = useState<DeskState>({ kind: "loading" });
-  useEffect(() => {
-    let cancelled = false;
-    const load = () =>
-      fetch("/api/v1/status", { headers: { Accept: "application/json" } })
-        .then(async (res) => {
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = (await res.json()) as DeskStatus;
-          if (!cancelled) setState({ kind: "ok", data });
-        })
-        .catch(() => {
-          if (!cancelled) setState({ kind: "down" });
-        });
-    void load();
-    const timer = setInterval(() => void load(), STATUS_REFRESH_MS);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, []);
-  return state;
-}
-
-export function describeProcess(p: ProcessSummary): string {
-  const alive = p.alive === 1 ? "1 alive" : `${p.alive} alive`;
-  if (p.group === "scheduler") return `${alive} · leader ${p.leader ? "held" : "none"}`;
-  return alive;
-}
-
-function describePublication(s: DeskStatus): string {
-  const k = s.publication_kill_switch;
-  if (k === undefined || k === null) return "unknown";
-  return k.enabled ? "PAUSED (kill switch on)" : "active";
-}
-
-function DeskStatusCard({ state }: { state: DeskState }) {
-  return (
-    <section className="card">
-      <div className="card-hd">
-        <h3>Desk Status</h3>
-        <small>/api/v1/status</small>
-      </div>
-      {state.kind === "loading" && <p className="empty">Checking…</p>}
-      {state.kind === "down" && <p className="empty">Status unavailable.</p>}
-      {state.kind === "ok" && (
-        <dl className="kv" data-testid="desk-status">
-          <dt>publication</dt>
-          <dd>{describePublication(state.data)}</dd>
-          {(state.data.processes ?? []).map((p) => (
-            <Fragment key={p.group}>
-              <dt>{p.group}</dt>
-              <dd>{describeProcess(p)}</dd>
-            </Fragment>
-          ))}
-          {(state.data.processes ?? []).length === 0 && (
-            <>
-              <dt>processes</dt>
-              <dd>no heartbeats yet</dd>
-            </>
-          )}
-          <dt>signals</dt>
-          <dd>none published yet</dd>
-        </dl>
-      )}
-    </section>
-  );
-}
+const CONN_LABEL: Record<ConnState, string> = {
+  connecting: "CONNECTING",
+  live: "LIVE · SSE",
+  polling: "POLLING 15s",
+  offline: "API OFFLINE",
+};
 
 export function App() {
-  const [active, setActive] = useState(VIEWS[0].id);
-  const health = useHealth();
-  const readiness = useReadiness();
-  const desk = useDeskStatus();
-  const view = VIEWS.find((v) => v.id === active) ?? VIEWS[0];
+  const { desk, conn, error, reload } = useDesk();
+  const [scr, setScr] = useState("overview");
+  const [selId, setSelId] = useState<string | null>(null);
+  const [sym, setSym] = useState("XAUUSD");
+  const [now, setNow] = useState(() => Date.now());
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const toast = useCallback((m: string) => {
+    setToastMsg(m);
+    window.clearTimeout(session.toastTimer);
+    session.toastTimer = window.setTimeout(() => setToastMsg(null), 2600);
+  }, []);
+
+  const adminPost = useCallback(
+    async (url: string, body?: unknown) => {
+      if (!session.token) session.token = window.prompt("Admin API token (kept in memory for this tab only)") || null;
+      if (!session.token) return null;
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${session.token}`, "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      if (r.status === 401 || r.status === 403) session.token = null;
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return (await r.json()) as Record<string, unknown>;
+    },
+    [],
+  );
+
+  const kill = useCallback(() => {
+    if (!desk) return;
+    const enable = !desk.kill_switch?.enabled;
+    const reason = window.prompt(enable ? "Reason for engaging the publication kill switch" : "Reason for releasing the kill switch");
+    if (!reason || reason.trim().length < 3) return;
+    adminPost("/api/v1/admin/kill-switch", { enabled: enable, reason: reason.trim() })
+      .then((r) => {
+        if (r) {
+          toast(enable ? "Kill switch engaged: publication held" : "Kill switch released");
+          void reload();
+        }
+      })
+      .catch((e: Error) => toast(`Kill switch not changed: ${e.message}`));
+  }, [desk, adminPost, toast, reload]);
+
+  const scan = useCallback(() => {
+    adminPost("/api/v1/admin/scan")
+      .then((r) => r && toast(r.queued ? "Universe screen queued" : "A screen is already queued for this minute"))
+      .catch((e: Error) => toast(`Scan not queued: ${e.message}`));
+  }, [adminPost, toast]);
+
+  const go = useCallback((v: string) => {
+    setScr(v);
+    window.scrollTo?.(0, 0);
+  }, []);
+
+  const sel = desk ? (desk.signals.find((s) => s.signal_id === selId) ?? desk.signals[0] ?? null) : null;
+  const k = desk?.counts;
+  const killOn = desk?.kill_switch?.enabled ?? false;
+  const ctx: Ctx | null = desk ? { desk, now, go, sel, select: setSelId, toast, kill, scan, sym, setSym } : null;
+  const nvUp = desk?.provider_config.primary.configured ?? false;
+  const orUp = desk?.provider_config.fallback.configured ?? false;
 
   return (
     <>
@@ -165,75 +102,84 @@ export function App() {
             <div className="brand-mark">W</div>
             <div>
               <div className="brand-title">
-                W.A.R.P <span>TRADING DESK</span>
+                W.A.R.P <span style={{ color: "var(--blue)" }}>TRADING DESK</span>
               </div>
               <div className="brand-sub">AUTONOMOUS INTELLIGENCE · BLUEPRINT v1.0</div>
             </div>
           </div>
           <div className="status-cluster">
-            <span className="badge signals" data-testid="mode-label">
-              <span className="dot" />
+            <span className="badge paper" data-testid="mode-label">
+              <span className="dot pulse" />
               {MODE_LABEL}
             </span>
             <span className="badge locked">LIVE EXECUTION DISABLED</span>
+            <span className="badge mono">{new Date(now).toISOString().substring(11, 19)} UTC</span>
+            <button className={`btn danger sm ${killOn ? "armed" : ""}`} onClick={kill} disabled={!desk}>
+              {killOn ? "Kill Switch ON" : "Kill Switch"}
+            </button>
           </div>
         </div>
       </header>
 
       <div className="nav-wrap">
-        <nav aria-label="Primary views">
-          {VIEWS.map((v) => (
-            <button key={v.id} className={v.id === active ? "on" : ""} onClick={() => setActive(v.id)} type="button">
-              {v.label}
+        <nav aria-label="Primary Trading Desk Views">
+          {NAV.map(([key, label]) => (
+            <button key={key} className={key === scr ? "on" : ""} onClick={() => go(key)}>
+              {label}
+              {key === "agents" && k?.signals_running ? <span className="pill-cnt">{k.signals_running}</span> : null}
+              {key === "signals" && k?.signals_active ? <span className="pill-cnt">{k.signals_active}</span> : null}
             </button>
           ))}
         </nav>
       </div>
 
       <main className="wrap">
-        <div className="grid two-grid">
-          <section className="card">
-            <div className="card-hd">
-              <h3>{view.label}</h3>
-              <small>{view.milestone}</small>
-            </div>
-            <p className="empty">
-              {view.purpose} Not connected yet — this view arrives in {view.milestone}. No data is shown until the
-              backend provides it.
-            </p>
-          </section>
-          <section className="card">
-            <div className="card-hd">
-              <h3>API Health</h3>
-              <small>/healthz</small>
-            </div>
-            {health.kind === "loading" && <p className="empty">Checking…</p>}
-            {health.kind === "down" && <p className="empty">API unreachable ({health.reason}).</p>}
-            {health.kind === "ok" && (
-              <dl className="kv">
-                <dt>status</dt>
-                <dd>{health.data.status}</dd>
-                <dt>version</dt>
-                <dd>{health.data.version}</dd>
-                <dt>mode</dt>
-                <dd>{health.data.mode}</dd>
-                <dt>execution</dt>
-                <dd>{health.data.execution}</dd>
-                <dt>database</dt>
-                <dd data-testid="db-status">
-                  {health.data.database_configured ? describeDb(readiness) : "not configured"}
-                </dd>
-              </dl>
-            )}
-          </section>
-          <DeskStatusCard state={desk} />
-        </div>
+        {ctx ? (
+          <>
+            {scr === "overview" && <Overview c={ctx} />}
+            {scr === "screener" && <Screener c={ctx} />}
+            {scr === "agents" && <Agents c={ctx} />}
+            {scr === "desk" && <Desk c={ctx} />}
+            {scr === "signals" && <Signals c={ctx} />}
+            {scr === "paper" && <Paper />}
+            {scr === "analytics" && <Analytics c={ctx} />}
+            {scr === "risk" && <Risk c={ctx} />}
+            {scr === "monitor" && <Monitor c={ctx} />}
+            {scr === "settings" && <Settings c={ctx} />}
+          </>
+        ) : (
+          <Card t={conn === "offline" ? "Desk API unreachable" : "Connecting to desk"} r={CONN_LABEL[conn]}>
+            <span className="mu" data-testid="desk-empty">
+              {error ? `No data shown: ${error}. Retrying every 15s.` : "Loading the live desk snapshot from /api/v1/desk…"}
+            </span>
+          </Card>
+        )}
       </main>
 
       <footer className="foot">
-        <span>W.A.R.P · M1 infrastructure</span>
-        <span>{MODE_LABEL}</span>
+        <div className="foot-group">
+          <span>NVIDIA {nvUp ? <b className="up">●</b> : <b className="dn">○</b>}</span>
+          <span>OPENROUTER {orUp ? <b className="up">●</b> : <b className="dn">○</b>}</span>
+          <span>
+            DAG RUNS <b>{k?.signals_running ?? "—"}</b>
+          </span>
+          <span>
+            OUTBOX <b>{k?.outbox_pending ?? "—"}</b>
+          </span>
+        </div>
+        <div className="foot-group">
+          <span>KILL SWITCH {killOn ? <b className="dn">ARMED</b> : "off"}</span>
+          <span className={`conn ${conn}`} data-testid="conn-state">
+            <span className="dot pulse" />
+            {CONN_LABEL[conn]}
+          </span>
+          <span data-testid="last-updated">UPDATED {desk ? `${new Date(desk.generated_at).toISOString().substring(11, 19)} UTC` : "—"}</span>
+          <span style={{ color: "var(--amber)" }}>{MODE_LABEL}</span>
+        </div>
       </footer>
+      <div id="toast" className={toastMsg ? "on" : ""} role="status" aria-live="polite">
+        {toastMsg}
+      </div>
     </>
   );
 }

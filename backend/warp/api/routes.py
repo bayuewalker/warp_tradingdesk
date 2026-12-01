@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 import logging
+import re
+import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi.responses import StreamingResponse
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, ConfigDict, Field
 
 from warp import __version__
+from warp.api import desk
 from warp.api.security import AdminDep, client_key
+from warp.api.stream import ChangeHub, event_stream
 from warp.queue import postgres as queue
 
 router = APIRouter(prefix="/api/v1")
@@ -80,6 +85,71 @@ def public_status(request: Request) -> dict[str, Any]:
         "publication_kill_switch": kill,
         "processes": processes,
     }
+
+
+@router.get("/desk")
+def desk_snapshot(request: Request) -> dict[str, Any]:
+    """Everything the dashboard renders, from Postgres in one read-only snapshot (no sample data)."""
+    with _pool(request).connection() as conn:
+        body = desk.snapshot(conn, request.app.state.settings)
+    hub: ChangeHub | None = request.app.state.hub
+    body["realtime"] = {"listening": bool(hub and hub.listening), "seq": hub.seq if hub else 0}
+    return body
+
+
+@router.get("/signals/{signal_id}")
+def signal_detail(request: Request, signal_id: uuid.UUID) -> dict[str, Any]:
+    with _pool(request).connection() as conn:
+        body = desk.signal_detail(conn, signal_id)
+    if body is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "signal not found")
+    return body
+
+
+_SYMBOL = re.compile(r"^[A-Z0-9]{3,12}$")
+
+
+@router.get("/candles/{symbol}")
+def candles(request: Request, symbol: str, limit: Annotated[int, Query(ge=10, le=300)] = 80) -> dict[str, Any]:
+    if not _SYMBOL.match(symbol):
+        raise HTTPException(422, "bad symbol")
+    with _pool(request).connection() as conn:
+        return {"symbol": symbol, "timeframe": "H1", "candles": desk.candles(conn, symbol, limit)}
+
+
+@router.get("/stream")
+async def stream(request: Request) -> StreamingResponse:
+    """Server-Sent Events: `change` whenever a desk table changes (Postgres LISTEN/NOTIFY), pings every 15 s."""
+    hub: ChangeHub | None = request.app.state.hub
+    if hub is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "realtime not configured")
+    q = hub.subscribe()
+    if q is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "too many stream subscribers")
+    return StreamingResponse(
+        event_stream(hub, q, request.is_disconnected),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.post("/admin/scan")
+def admin_scan(request: Request, _: AdminDep) -> dict[str, Any]:
+    """Queue one SCREEN_UNIVERSE job now (idempotent per minute). Screening only: it can never place an order."""
+    from datetime import UTC, datetime
+
+    from warp.contracts.jobs import JobType
+    from warp.runtime.scheduler import periodic_job
+
+    now = datetime.now(UTC)
+    key = f"manual-screen:{int(now.timestamp()) // 60}"
+    with _pool(request).connection() as conn:
+        queued = queue.enqueue(conn, periodic_job(JobType.SCREEN_UNIVERSE, key, now, 3))
+        conn.execute(
+            "insert into public.audit_log (actor, action, target, details) values ('admin-api', 'MANUAL_SCAN', %s, %s)",
+            (key, Jsonb({"queued": queued, "client": client_key(request)})),
+        )
+    return {"queued": queued, "idempotency_key": key}
 
 
 @router.get("/admin/queue")

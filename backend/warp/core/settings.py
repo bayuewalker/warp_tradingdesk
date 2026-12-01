@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     # M2 pipeline switches (both default off so tests and local runs never touch the network or Telegram).
     PIPELINE_ENABLED: bool = False
     TELEGRAM_DELIVERY_ENABLED: bool = False
+    # api: LISTEN for desk-table NOTIFY and push SSE to the dashboard (falls back to polling when off).
+    REALTIME_LISTEN_ENABLED: bool = True
     # LLM budget caps (ADR-009). OpenRouter is the paid fallback (account credit limit 50): hard daily caps.
     LLM_NVIDIA_DAILY_CALLS: int = 600
     LLM_OPENROUTER_DAILY_CALLS: int = 50
