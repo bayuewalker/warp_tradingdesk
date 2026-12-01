@@ -30,3 +30,7 @@ export function formatStamp(iso: string | undefined): string {
   if (Number.isNaN(date.getTime())) return "—";
   return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 }
+
+export function formatClock(date: Date): string {
+  return `${date.toISOString().slice(11, 19)} UTC`;
+}

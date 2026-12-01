@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { formatPercent, formatR, formatStamp, seatLabel } from "./format.ts";
+import { formatClock, formatPercent, formatR, formatStamp, seatLabel } from "./format.ts";
 
 test("agent labels distinguish finished, failed, and unavailable", () => {
   assert.equal(seatLabel(undefined, true), "OFFLINE");
@@ -18,4 +18,5 @@ test("formats stay numeric and do not invent a clock", () => {
   assert.equal(formatStamp(undefined), "—");
   assert.equal(formatStamp("not-a-date"), "—");
   assert.equal(formatStamp("2026-01-07T15:00:00.000Z"), "2026-01-07 15:00 UTC");
+  assert.equal(formatClock(new Date("2026-01-07T15:04:05.000Z")), "15:04:05 UTC");
 });
