@@ -10,8 +10,8 @@ Last updated: 2026-12-01 (WIB) · Source of truth: Blueprint v1.0 (ADR-001) · M
 | PR | Milestone | Title | Status |
 | --- | --- | --- | --- |
 | PR-001 | M0 | Repo audit / docs / ADRs | Merged (#11, ea237cd) |
-| PR-002 | M0 | Monorepo scaffold | In review |
-| PR-003 | M0 | CI / lint / type / test | Planned |
+| PR-002 | M0 | Monorepo scaffold | Merged (#12, 1727574) |
+| PR-003 | M0 | CI / lint / type / test | In review |
 | PR-004 | M0 | Canonical contracts + lifecycle | Planned |
 | PR-005 | M1 | DB migrations / RLS | Not started |
 | PR-006 | M1 | Postgres job queue (ADR-003, replaces Redis queue) | Not started |

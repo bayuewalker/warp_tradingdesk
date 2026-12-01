@@ -20,3 +20,13 @@ Append-only. Newest entries at the bottom. Times are WIB (UTC+7).
   `sin`, `api` group only, `/healthz` check, other groups commented). It boots without a DB or Redis.
 - Local: pytest 33 passed; frontend `npm run build` OK; `/healthz` returns 200 locally.
 - Docker: `docker build` OK; container `/healthz` 200, `/` serves the shell, runs as uid 10001; `PAPER_TRADING_ENABLED=true` refuses startup.
+
+## 2026-12-01 — PR-003 CI, lint, type and test gates
+- PR-002 merged as #12 (`1727574`).
+- Backend: ruff lint (incl. banned-api for MetaTrader5/ccxt/py3cw/redis/arq) + ruff format, mypy strict on `warp`,
+  pytest with branch coverage (`fail_under = 90`), warnings as errors.
+- Frontend: eslint (typescript-eslint strict + react-hooks), `tsc --noEmit`, vitest + Testing Library, build.
+- `make check` runs everything; `.github/workflows/ci.yml` mirrors it (billing-locked, expected not to run).
+- `backend/scripts/secret_scan.py` scans git-tracked files and never prints matches; tests use runtime-built samples.
+- `test_forbidden_imports.py`: AST scan of every `warp` module + dependency list + no execution package.
+- Local: `make check` → ALL GATES PASSED (74 backend tests, 96.47% coverage; 5 frontend tests).

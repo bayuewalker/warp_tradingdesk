@@ -1,0 +1,19 @@
+# Optional local hooks; `make check` is the gate of record.
+repos:
+  - repo: local
+    hooks:
+      - id: warp-secret-scan
+        name: warp secret scan
+        entry: python backend/scripts/secret_scan.py
+        language: system
+        pass_filenames: false
+      - id: ruff
+        name: ruff lint
+        entry: python -m ruff check backend
+        language: system
+        pass_filenames: false
+      - id: ruff-format
+        name: ruff format
+        entry: python -m ruff format --check backend
+        language: system
+        pass_filenames: false
