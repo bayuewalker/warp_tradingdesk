@@ -90,9 +90,19 @@ def test_public_status(client: TestClient, no_db_client: TestClient) -> None:
     assert body["execution"] == "DISABLED"
     assert body["publication_kill_switch"] == {"enabled": False}
     assert no_db_client.get("/api/v1/status").json()["publication_kill_switch"] is None
+    assert client.get("/api/v1/status").json()["processes"] == []
+    assert no_db_client.get("/api/v1/status").json()["processes"] is None
 
 
-@pytest.mark.parametrize("path", ["/api/v1/admin/queue", "/api/v1/admin/kill-switch", "/api/v1/admin/audit"])
+ADMIN_PATHS = [
+    "/api/v1/admin/queue",
+    "/api/v1/admin/kill-switch",
+    "/api/v1/admin/audit",
+    "/api/v1/admin/processes",
+]
+
+
+@pytest.mark.parametrize("path", ADMIN_PATHS)
 def test_admin_requires_token(client: TestClient, path: str) -> None:
     assert client.get(path).status_code == 401
     assert client.get(path, headers={"Authorization": "Bearer wrong"}).status_code == 401
@@ -164,3 +174,29 @@ def test_no_execution_routes(client: TestClient) -> None:
     paths = {getattr(r, "path", "") for r in client.app.routes}  # type: ignore[attr-defined]
     for word in ("order", "trade", "execute", "position", "fill", "paper"):
         assert not any(word in p for p in paths), paths
+
+
+def test_admin_processes_lists_heartbeats(client: TestClient, db: Any) -> None:
+    db.execute(
+        "insert into heartbeats (process_group, instance_id, details) values ('scheduler', 'm1', '{\"leader\": true}')"
+    )
+    body = client.get("/api/v1/admin/processes", headers=AUTH).json()
+    assert body["processes"][0]["group"] == "scheduler"
+    assert body["processes"][0]["details"] == {"leader": True}
+
+
+def test_public_status_summarises_processes_without_ids(client: TestClient, db: Any) -> None:
+    db.execute(
+        """insert into heartbeats (process_group, instance_id, details, last_seen_at) values
+           ('scheduler', 'sched-a', '{"leader": true}', now()),
+           ('worker', 'wk-a', '{}', now()),
+           ('worker', 'wk-old', '{}', now() - interval '1 hour')"""
+    )
+    body = client.get("/api/v1/status").json()
+    by_group = {p["group"]: p for p in body["processes"]}
+    assert by_group["scheduler"]["alive"] == 1
+    assert by_group["scheduler"]["leader"] is True
+    assert by_group["worker"]["alive"] == 1
+    assert "leader" not in by_group["worker"]
+    assert "sched-a" not in str(body)
+    assert "wk-a" not in str(body)

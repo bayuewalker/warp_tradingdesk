@@ -5,7 +5,7 @@ import logging
 
 import pytest
 
-GROUPS = ["web", "scanner", "orchestrator", "ai_worker", "signal_worker", "telegram", "scheduler", "monitor"]
+GROUPS = ["web", "worker", "scanner", "orchestrator", "ai_worker", "signal_worker", "telegram", "scheduler", "monitor"]
 
 
 @pytest.mark.parametrize("module", GROUPS)
@@ -54,6 +54,7 @@ def test_all_subpackages_have_docstrings() -> None:
         "scheduler",
         "monitor",
         "db",
+        "runtime",
     ]
     for name in names:
         mod = importlib.import_module(f"warp.{name}")

@@ -70,6 +70,7 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "SIM", "RUF", "N", "PT", "TI
 "py3cw".msg = "No 3Commas client in the signals-only MVP (ADR-005)."
 "redis".msg = "No Redis (ADR-003)."
 "arq".msg = "No Redis/Arq (ADR-003)."
+"deriv_api".msg = "Deriv is market data only via the guarded public WS (ADR-008); no SDK with trading calls."
 
 [tool.mypy]
 python_version = "3.12"

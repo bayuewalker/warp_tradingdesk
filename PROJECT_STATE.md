@@ -16,10 +16,10 @@ Legacy frozen at tag `legacy-v0` → `9fd79a1`.
 | PR-004 | M0 | Canonical contracts + lifecycle | Merged (#14, beb5e6d) |
 | PR-005 | M1 | DB migrations / RLS | Merged (#15, 9ffb16b); applied to Supabase |
 | PR-006 | M1 | Postgres job queue (ADR-003, replaces Redis queue) | Merged (#16, fecb6e3); applied to Supabase |
-| PR-007 | M1 | API / auth / health | In review |
-| PR-008 | M1 | Fly process groups | Not started |
+| PR-007 | M1 | API / auth / health | Merged (#17, cc7cc88); Fly release v7 |
+| PR-008 | M1 | Fly process groups (api + worker + scheduler) | In review |
 | PR-009 | M2 | Symbol registry | Not started |
-| PR-010 | M2 | Market data adapter (vendor decision pending) | Not started |
+| PR-010 | M2 | Market data adapter (vendors decided, ADR-008) | Not started |
 | PR-011 | M2 | TradingView webhook + public scanner (ADR-002) | Not started |
 | PR-012 | M2 | Screening rules | Not started |
 | PR-013 | M3 | Provider abstraction | Not started |
@@ -49,17 +49,17 @@ Legacy frozen at tag `legacy-v0` → `9fd79a1`.
 - ADR-005 Signals-only MVP; no execution (live or paper); paper engine deferred to phase 2.
 - ADR-006 NVIDIA primary → OpenRouter fallback; model ids pending verification.
 - ADR-007 Plain-SQL migrations + psycopg 3; RLS on every table; lifecycle enforced by DB triggers.
+- ADR-008 M2 vendors: TradingView scanner, Deriv public WS for XAU/FX candles (market data only, guarded), Binance public for crypto.
 
 ## Known limitations
 - GitHub Actions is billing-locked. All gates run locally, and results are pasted into PR bodies.
-- No XAU/FX candle vendor has been chosen (§17). XAU/FX signals cannot be priced until one is chosen.
+- Deriv `DERIV_API_TOKEN`/`DERIV_APP_ID` are set on Fly but unused by design (ADR-008); the token sees a REAL account.
 - No verified model ids or NVIDIA endpoint (ADR-006).
 - Supabase `WARP_TDesk` (ap-south-1) vs Fly `sin`: cross-region DB latency.
 - Admin auth is a single shared bearer token with an in-process failure limiter (one api machine).
+- Fly machine checks on worker/scheduler report a stale loop (503) but do not restart the machine by themselves.
 
 ## Open questions for boss
-1. XAU/FX market-data vendor (and key).
-2. Approved model ids for NVIDIA and OpenRouter, plus fresh (rotated) keys.
-3. Minimum R:R for the Risk Engine: blueprint 1:2 vs legacy 1.5R.
-4. `ADMIN_API_TOKEN` (Fly secret) to enable the admin API.
-5. What to do with legacy PRs #9 and #10 (superseded; left open).
+1. Approved model ids for NVIDIA and OpenRouter, plus fresh (rotated) keys.
+2. Minimum R:R for the Risk Engine: blueprint 1:2 vs legacy 1.5R.
+3. What to do with legacy PRs #9 and #10 (superseded; left open).

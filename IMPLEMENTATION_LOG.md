@@ -80,3 +80,22 @@ Append-only. Newest entries at the bottom. Times are WIB (UTC+7).
 - Security headers and `X-Request-ID` added. TLS is required for network DB hosts. Fly `release_command` runs the
   migration runner.
 - The dashboard Health card shows the real `/readyz` DB status.
+- PR-007 merged as #17 (`cc7cc88`). Fly release v7; `ADMIN_API_TOKEN` set afterwards (release v8), admin API live.
+
+## 2026-12-01 — PR-008 Fly process groups
+- `fly.toml` runs three groups from one image: `api`, `worker` (`warp.entrypoints.worker`) and `scheduler`
+  (`warp.entrypoints.scheduler`, exactly one machine). Only `api` is public.
+- `warp.runtime.worker`: claims due jobs with SKIP LOCKED for the job types it has handlers for (M1: `HEARTBEAT`),
+  completes or fails them through the PR-006 retry/dead-letter path, writes a heartbeat row, reconnects with backoff.
+- `warp.runtime.scheduler`: holds the `scheduler` session advisory lock (ADR-003; session pooler port 5432), re-verifies
+  it each tick, enqueues one idempotent `HEARTBEAT` job per minute, reaps expired leases, writes a heartbeat with
+  `leader: true|false`. A second instance only stands by and takes over when the leader's session ends.
+- Worker/scheduler expose an internal `GET /healthz` on 8081 (200 while the loop ticks, 503 when stale), polled by Fly
+  machine checks. `GET /api/v1/admin/processes` lists heartbeats.
+- `0003_worker_process_group.sql` adds `worker` to the heartbeats process-group check.
+- ADR-008: M2 vendors (TradingView scanner, Deriv public WS for XAU/FX, Binance public). `warp.market.deriv` pins
+  the public URL and allowlists market-data message types; `test_deriv_guard.py` forbids buy/sell/proposal/OTP/account
+  calls. `DERIV_API_TOKEN`/`DERIV_APP_ID` are optional settings, unused.
+- Dashboard: the api serves the built desk at `/` (prototype styling, `SIGNALS ONLY · NO EXECUTION`). A Desk Status card
+  reads the public `/api/v1/status` (publication kill switch, per-group alive counts, scheduler leader) every 30 s.
+  `/api/v1/status` now carries an aggregated `processes` summary (no instance ids). No fake data: empty states only.

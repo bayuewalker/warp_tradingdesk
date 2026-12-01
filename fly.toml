@@ -1,7 +1,9 @@
 # W.A.R.P on Fly.io (Blueprint §11). One image; process groups are entrypoints of it.
-# Only the `api` group runs (health, readiness, admin API, dashboard shell). No Redis (ADR-003).
+# Running groups (PR-008): `api` (health, readiness, admin API, dashboard shell), `worker` (Postgres queue, SKIP
+# LOCKED) and `scheduler` (exactly 1 machine; advisory-lock leader). No Redis (ADR-003).
 # DATABASE_URL must be the Supabase *session* pooler (port 5432): advisory locks need a session.
-# Secrets (DATABASE_URL, ADMIN_API_TOKEN, NVIDIA_API_KEY, OPENROUTER_API_KEY, TELEGRAM_BOT_TOKEN, TRADINGVIEW_WEBHOOK_SECRET)
+# Secrets (DATABASE_URL, ADMIN_API_TOKEN, NVIDIA_API_KEY, OPENROUTER_API_KEY, TELEGRAM_BOT_TOKEN, TRADINGVIEW_WEBHOOK_SECRET,
+# DERIV_API_TOKEN/DERIV_APP_ID: optional and unused, ADR-008)
 # are set only with `fly secrets set`, never in this file.
 
 app = "warp-tradingdesk"
@@ -25,13 +27,15 @@ primary_region = "sin"
 
 [processes]
   api = "python -m warp.entrypoints.web"
+  worker = "python -m warp.entrypoints.worker"
+  # Exactly 1 machine (deploy with --ha=false; never `fly scale count scheduler>1`). A second one would only stand by.
+  scheduler = "python -m warp.entrypoints.scheduler"
   # Placeholders until their milestone; enable one group per PR (§11, PR-008).
   # scanner = "python -m warp.entrypoints.scanner"              # M2
   # orchestrator = "python -m warp.entrypoints.orchestrator"    # M3
   # ai-worker = "python -m warp.entrypoints.ai_worker"          # M3
   # signal-worker = "python -m warp.entrypoints.signal_worker"  # M4
   # telegram = "python -m warp.entrypoints.telegram"            # M5, exactly 1 machine
-  # scheduler = "python -m warp.entrypoints.scheduler"          # M1, exactly 1 machine + advisory lock
   # monitor = "python -m warp.entrypoints.monitor"              # M5
 
 [http_service]
@@ -53,3 +57,29 @@ primary_region = "sin"
   processes = ["api"]
   size = "shared-cpu-1x"
   memory = "512mb"
+
+# worker/scheduler serve GET /healthz on 8081 (internal only): 200 while their loop ticks, 503 when stale.
+[checks.worker_alive]
+  processes = ["worker"]
+  type = "http"
+  port = 8081
+  method = "GET"
+  path = "/healthz"
+  interval = "15s"
+  timeout = "5s"
+  grace_period = "20s"
+
+[checks.scheduler_alive]
+  processes = ["scheduler"]
+  type = "http"
+  port = 8081
+  method = "GET"
+  path = "/healthz"
+  interval = "15s"
+  timeout = "5s"
+  grace_period = "20s"
+
+[[vm]]
+  processes = ["worker", "scheduler"]
+  size = "shared-cpu-1x"
+  memory = "256mb"
