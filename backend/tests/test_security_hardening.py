@@ -1,4 +1,9 @@
-"""PR-027 tests: Postgres-backed auth limiter, token rotation, audit redaction, hardened headers."""
+"""PR-027 tests: Postgres-backed auth limiter, token rotation, audit redaction, hardened headers.
+
+Regression note: the limiter must commit its writes BEFORE raising. Raising the 429 inside
+pool.connection() would roll the transaction back, the failure rows would vanish, and a
+brute-force client would never actually be locked out. test_block_persists_after_429 pins that.
+"""
 
 from __future__ import annotations
 
@@ -50,6 +55,19 @@ def test_failed_auth_persisted_and_blocks(client: TestClient, db: Any) -> None:
     assert "AUTH_BLOCK" in actions
 
 
+def test_block_persists_after_429(client: TestClient, db: Any) -> None:
+    """Regression: the failure rows that caused the 429 must survive the 429 response itself."""
+    bad = {"Authorization": "Bearer nope", "Fly-Client-IP": "203.0.113.9"}
+    for _ in range(MAX_FAILURES):
+        assert client.get("/api/v1/admin/queue", headers=bad).status_code in (401, 429)
+    assert db.execute("select count(*) from auth_failures").fetchone() == (MAX_FAILURES,)
+    # Blocked client retries: no new failure rows, no repeated AUTH_BLOCK audit spam.
+    for _ in range(3):
+        assert client.get("/api/v1/admin/queue", headers=bad).status_code == 429
+    assert db.execute("select count(*) from auth_failures").fetchone() == (MAX_FAILURES,)
+    assert db.execute("select count(*) from audit_log where action = 'AUTH_BLOCK'").fetchone() == (1,)
+
+
 def test_block_survives_new_client_instance(client: TestClient) -> None:
     """The limit must hold across processes: a fresh app against the same DB is still blocked."""
     bad = {"Authorization": "Bearer nope", "Fly-Client-IP": "198.51.100.7"}
@@ -97,3 +115,15 @@ def test_hardened_security_headers(client: TestClient) -> None:
     assert "camera" in res.headers["Permissions-Policy"]
     assert res.headers["X-Content-Type-Options"] == "nosniff"
     assert res.headers["X-Frame-Options"] == "DENY"
+
+
+def test_blocked_client_does_not_spam_desk_refresh(client: TestClient, db: Any) -> None:
+    """audit_log has a desk-notify trigger: an already-blocked client must not add rows on every retry."""
+    bad = {"Authorization": "Bearer nope", "Fly-Client-IP": "203.0.113.77"}
+    for _ in range(MAX_FAILURES):
+        client.get("/api/v1/admin/queue", headers=bad)
+    before = db.execute("select count(*) from audit_log").fetchone()[0]
+    for _ in range(5):
+        client.get("/api/v1/admin/queue", headers=bad)
+    after = db.execute("select count(*) from audit_log").fetchone()[0]
+    assert after == before
