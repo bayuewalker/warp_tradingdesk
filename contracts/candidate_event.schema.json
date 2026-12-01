@@ -1,0 +1,116 @@
+{
+  "$defs": {
+    "DirectionHint": {
+      "enum": [
+        "BULLISH",
+        "BEARISH",
+        "NEUTRAL"
+      ],
+      "title": "DirectionHint",
+      "type": "string"
+    },
+    "EventSource": {
+      "enum": [
+        "TRADINGVIEW",
+        "TRADINGVIEW_SCANNER",
+        "BINANCE",
+        "MARKET_DATA_ADAPTER"
+      ],
+      "title": "EventSource",
+      "type": "string"
+    },
+    "EventType": {
+      "enum": [
+        "SETUP_CANDIDATE",
+        "SCREENER_HIT"
+      ],
+      "title": "EventType",
+      "type": "string"
+    },
+    "Market": {
+      "enum": [
+        "METAL",
+        "CRYPTO",
+        "FOREX",
+        "CRYPTO_SPOT"
+      ],
+      "title": "Market",
+      "type": "string"
+    },
+    "Timeframe": {
+      "enum": [
+        "M1",
+        "M5",
+        "M15",
+        "M30",
+        "H1",
+        "H4",
+        "D1"
+      ],
+      "title": "Timeframe",
+      "type": "string"
+    }
+  },
+  "$id": "https://warp.local/contracts/candidate_event.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Structural record only; prices and indicator values never travel in this event (\u00a76).",
+  "properties": {
+    "direction_hint": {
+      "$ref": "#/$defs/DirectionHint"
+    },
+    "event_id": {
+      "format": "uuid",
+      "title": "Event Id",
+      "type": "string"
+    },
+    "event_timestamp": {
+      "format": "date-time",
+      "title": "Event Timestamp",
+      "type": "string"
+    },
+    "event_type": {
+      "$ref": "#/$defs/EventType"
+    },
+    "market": {
+      "$ref": "#/$defs/Market"
+    },
+    "payload_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Payload Version",
+      "type": "string"
+    },
+    "received_timestamp": {
+      "format": "date-time",
+      "title": "Received Timestamp",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/EventSource"
+    },
+    "symbol": {
+      "description": "Canonical internal symbol, e.g. XAUUSD",
+      "pattern": "^[A-Z0-9][A-Z0-9._-]{1,23}$",
+      "title": "Symbol",
+      "type": "string"
+    },
+    "timeframe": {
+      "$ref": "#/$defs/Timeframe"
+    }
+  },
+  "required": [
+    "event_id",
+    "source",
+    "symbol",
+    "market",
+    "timeframe",
+    "event_type",
+    "direction_hint",
+    "event_timestamp",
+    "received_timestamp"
+  ],
+  "title": "CandidateEvent",
+  "type": "object",
+  "x-schema-version": "1.0"
+}

@@ -1,0 +1,187 @@
+{
+  "$defs": {
+    "Correlation": {
+      "additionalProperties": false,
+      "description": "Correlation ids carried into structured logs (\u00a711).",
+      "properties": {
+        "event_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Event Id"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Run Id"
+        },
+        "signal_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Signal Id"
+        }
+      },
+      "title": "Correlation",
+      "type": "object"
+    },
+    "EntityType": {
+      "enum": [
+        "CANDIDATE_EVENT",
+        "AGENT_RUN",
+        "SIGNAL",
+        "OUTBOX_MESSAGE",
+        "SCHEDULE_TICK"
+      ],
+      "title": "EntityType",
+      "type": "string"
+    },
+    "JobStatus": {
+      "enum": [
+        "QUEUED",
+        "RUNNING",
+        "SUCCEEDED",
+        "FAILED",
+        "DEAD"
+      ],
+      "title": "JobStatus",
+      "type": "string"
+    },
+    "JobType": {
+      "enum": [
+        "SCREEN_UNIVERSE",
+        "ANALYZE_CANDIDATE",
+        "RUN_AGENT",
+        "VALIDATE_SIGNAL",
+        "PUBLISH_SIGNAL",
+        "DELIVER_OUTBOX",
+        "EXPIRE_SIGNALS",
+        "HEARTBEAT"
+      ],
+      "title": "JobType",
+      "type": "string"
+    }
+  },
+  "$id": "https://warp.local/contracts/job_envelope.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "attempt": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Attempt",
+      "type": "integer"
+    },
+    "available_at": {
+      "format": "date-time",
+      "title": "Available At",
+      "type": "string"
+    },
+    "correlation": {
+      "$ref": "#/$defs/Correlation",
+      "default": {
+        "event_id": null,
+        "run_id": null,
+        "signal_id": null
+      }
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "entity_id": {
+      "format": "uuid",
+      "title": "Entity Id",
+      "type": "string"
+    },
+    "entity_type": {
+      "$ref": "#/$defs/EntityType"
+    },
+    "idempotency_key": {
+      "maxLength": 200,
+      "minLength": 8,
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "job_id": {
+      "format": "uuid",
+      "title": "Job Id",
+      "type": "string"
+    },
+    "job_type": {
+      "$ref": "#/$defs/JobType"
+    },
+    "lease_expires_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Lease Expires At"
+    },
+    "max_attempts": {
+      "default": 5,
+      "maximum": 20,
+      "minimum": 1,
+      "title": "Max Attempts",
+      "type": "integer"
+    },
+    "priority": {
+      "default": 5,
+      "maximum": 9,
+      "minimum": 0,
+      "title": "Priority",
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/JobStatus",
+      "default": "QUEUED"
+    }
+  },
+  "required": [
+    "job_id",
+    "job_type",
+    "entity_type",
+    "entity_id",
+    "idempotency_key",
+    "available_at",
+    "created_at"
+  ],
+  "title": "JobEnvelope",
+  "type": "object",
+  "x-schema-version": "1.0"
+}

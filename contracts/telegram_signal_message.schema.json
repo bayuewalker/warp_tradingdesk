@@ -1,0 +1,258 @@
+{
+  "$defs": {
+    "ConfidenceLabel": {
+      "enum": [
+        "LOW",
+        "MEDIUM",
+        "HIGH"
+      ],
+      "title": "ConfidenceLabel",
+      "type": "string"
+    },
+    "Market": {
+      "enum": [
+        "METAL",
+        "CRYPTO",
+        "FOREX",
+        "CRYPTO_SPOT"
+      ],
+      "title": "Market",
+      "type": "string"
+    },
+    "PriceZone": {
+      "additionalProperties": false,
+      "description": "Inclusive entry zone; ``low == high`` is a single price.",
+      "properties": {
+        "high": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "High"
+        },
+        "low": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Low"
+        }
+      },
+      "required": [
+        "low",
+        "high"
+      ],
+      "title": "PriceZone",
+      "type": "object"
+    },
+    "Side": {
+      "enum": [
+        "LONG",
+        "SHORT"
+      ],
+      "title": "Side",
+      "type": "string"
+    },
+    "Timeframe": {
+      "enum": [
+        "M1",
+        "M5",
+        "M15",
+        "M30",
+        "H1",
+        "H4",
+        "D1"
+      ],
+      "title": "Timeframe",
+      "type": "string"
+    }
+  },
+  "$id": "https://warp.local/contracts/telegram_signal_message.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "confidence_label": {
+      "$ref": "#/$defs/ConfidenceLabel"
+    },
+    "confidence_score": {
+      "maximum": 100,
+      "minimum": 0,
+      "title": "Confidence Score",
+      "type": "integer"
+    },
+    "confidence_type": {
+      "const": "MODEL_CONFIDENCE_NOT_WIN_PROBABILITY",
+      "default": "MODEL_CONFIDENCE_NOT_WIN_PROBABILITY",
+      "title": "Confidence Type",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "direction": {
+      "$ref": "#/$defs/Side"
+    },
+    "entry_zone": {
+      "$ref": "#/$defs/PriceZone"
+    },
+    "evidence_refs": {
+      "items": {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Evidence Refs",
+      "type": "array"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+    },
+    "idempotency_key": {
+      "maxLength": 128,
+      "minLength": 8,
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "instrument": {
+      "description": "Canonical internal symbol, e.g. XAUUSD",
+      "pattern": "^[A-Z0-9][A-Z0-9._-]{1,23}$",
+      "title": "Instrument",
+      "type": "string"
+    },
+    "market": {
+      "$ref": "#/$defs/Market"
+    },
+    "mode": {
+      "const": "SIGNALS_ONLY",
+      "default": "SIGNALS_ONLY",
+      "title": "Mode",
+      "type": "string"
+    },
+    "outbox_id": {
+      "format": "uuid",
+      "title": "Outbox Id",
+      "type": "string"
+    },
+    "rank": {
+      "maximum": 50,
+      "minimum": 1,
+      "title": "Rank",
+      "type": "integer"
+    },
+    "risk_decision_id": {
+      "format": "uuid",
+      "title": "Risk Decision Id",
+      "type": "string"
+    },
+    "risk_reward": {
+      "items": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "maxItems": 3,
+      "minItems": 1,
+      "title": "Risk Reward",
+      "type": "array"
+    },
+    "risk_summary": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Risk Summary",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "setup": {
+      "maxLength": 280,
+      "minLength": 1,
+      "title": "Setup",
+      "type": "string"
+    },
+    "signal_id": {
+      "format": "uuid",
+      "title": "Signal Id",
+      "type": "string"
+    },
+    "stop_loss": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "title": "Stop Loss"
+    },
+    "take_profits": {
+      "items": {
+        "anyOf": [
+          {
+            "exclusiveMinimum": 0.0,
+            "type": "number"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "maxItems": 3,
+      "minItems": 1,
+      "title": "Take Profits",
+      "type": "array"
+    },
+    "timeframe": {
+      "$ref": "#/$defs/Timeframe"
+    }
+  },
+  "required": [
+    "outbox_id",
+    "idempotency_key",
+    "signal_id",
+    "risk_decision_id",
+    "rank",
+    "instrument",
+    "market",
+    "direction",
+    "timeframe",
+    "setup",
+    "entry_zone",
+    "stop_loss",
+    "take_profits",
+    "risk_reward",
+    "confidence_score",
+    "confidence_label",
+    "risk_summary",
+    "created_at",
+    "expires_at"
+  ],
+  "title": "TelegramSignalMessage",
+  "type": "object",
+  "x-schema-version": "1.0"
+}

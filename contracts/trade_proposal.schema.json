@@ -1,0 +1,265 @@
+{
+  "$defs": {
+    "EntryType": {
+      "enum": [
+        "MARKET",
+        "LIMIT_ZONE"
+      ],
+      "title": "EntryType",
+      "type": "string"
+    },
+    "Market": {
+      "enum": [
+        "METAL",
+        "CRYPTO",
+        "FOREX",
+        "CRYPTO_SPOT"
+      ],
+      "title": "Market",
+      "type": "string"
+    },
+    "PriceZone": {
+      "additionalProperties": false,
+      "description": "Inclusive entry zone; ``low == high`` is a single price.",
+      "properties": {
+        "high": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "High"
+        },
+        "low": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Low"
+        }
+      },
+      "required": [
+        "low",
+        "high"
+      ],
+      "title": "PriceZone",
+      "type": "object"
+    },
+    "Side": {
+      "enum": [
+        "LONG",
+        "SHORT"
+      ],
+      "title": "Side",
+      "type": "string"
+    },
+    "Timeframe": {
+      "enum": [
+        "M1",
+        "M5",
+        "M15",
+        "M30",
+        "H1",
+        "H4",
+        "D1"
+      ],
+      "title": "Timeframe",
+      "type": "string"
+    },
+    "ValidationStatus": {
+      "enum": [
+        "PENDING",
+        "PASSED",
+        "FAILED"
+      ],
+      "title": "ValidationStatus",
+      "type": "string"
+    }
+  },
+  "$id": "https://warp.local/contracts/trade_proposal.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A candidate signal's levels. It deliberately has no R:R field: extra fields are rejected.",
+  "properties": {
+    "agent_run_id": {
+      "format": "uuid",
+      "title": "Agent Run Id",
+      "type": "string"
+    },
+    "entry_type": {
+      "$ref": "#/$defs/EntryType"
+    },
+    "entry_zone": {
+      "$ref": "#/$defs/PriceZone"
+    },
+    "instrument": {
+      "description": "Canonical internal symbol, e.g. XAUUSD",
+      "pattern": "^[A-Z0-9][A-Z0-9._-]{1,23}$",
+      "title": "Instrument",
+      "type": "string"
+    },
+    "invalidation_conditions": {
+      "items": {
+        "maxLength": 280,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 10,
+      "minItems": 1,
+      "title": "Invalidation Conditions",
+      "type": "array"
+    },
+    "market": {
+      "$ref": "#/$defs/Market"
+    },
+    "proposal_id": {
+      "format": "uuid",
+      "title": "Proposal Id",
+      "type": "string"
+    },
+    "proposed_risk_pct": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "maximum": 5.0,
+          "type": "number"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Proposed Risk Pct"
+    },
+    "rationale": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Rationale",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "setup": {
+      "maxLength": 280,
+      "minLength": 1,
+      "title": "Setup",
+      "type": "string"
+    },
+    "side": {
+      "$ref": "#/$defs/Side"
+    },
+    "signal_id": {
+      "format": "uuid",
+      "title": "Signal Id",
+      "type": "string"
+    },
+    "snapshot_as_of": {
+      "format": "date-time",
+      "title": "Snapshot As Of",
+      "type": "string"
+    },
+    "source_snapshot_ids": {
+      "items": {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 20,
+      "minItems": 1,
+      "title": "Source Snapshot Ids",
+      "type": "array"
+    },
+    "stop_loss": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "title": "Stop Loss"
+    },
+    "strategy_version": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Strategy Version",
+      "type": "string"
+    },
+    "take_profits": {
+      "items": {
+        "anyOf": [
+          {
+            "exclusiveMinimum": 0.0,
+            "type": "number"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "maxItems": 3,
+      "minItems": 1,
+      "title": "Take Profits",
+      "type": "array"
+    },
+    "timeframe": {
+      "$ref": "#/$defs/Timeframe"
+    },
+    "valid_from": {
+      "format": "date-time",
+      "title": "Valid From",
+      "type": "string"
+    },
+    "valid_until": {
+      "format": "date-time",
+      "title": "Valid Until",
+      "type": "string"
+    },
+    "validation_status": {
+      "$ref": "#/$defs/ValidationStatus",
+      "default": "PENDING"
+    }
+  },
+  "required": [
+    "proposal_id",
+    "signal_id",
+    "instrument",
+    "market",
+    "side",
+    "timeframe",
+    "setup",
+    "strategy_version",
+    "entry_type",
+    "entry_zone",
+    "stop_loss",
+    "take_profits",
+    "source_snapshot_ids",
+    "snapshot_as_of",
+    "valid_from",
+    "valid_until",
+    "invalidation_conditions",
+    "agent_run_id",
+    "rationale"
+  ],
+  "title": "TradeProposal",
+  "type": "object",
+  "x-schema-version": "1.0"
+}

@@ -1,0 +1,83 @@
+{
+  "$defs": {
+    "Actor": {
+      "enum": [
+        "SYSTEM",
+        "ORCHESTRATOR",
+        "RISK_ENGINE",
+        "SCHEDULER",
+        "OPERATOR"
+      ],
+      "title": "Actor",
+      "type": "string"
+    },
+    "SignalState": {
+      "enum": [
+        "DETECTED",
+        "ANALYZING",
+        "VALIDATING",
+        "APPROVED",
+        "PUBLISHED",
+        "REJECTED",
+        "EXPIRED",
+        "INVALIDATED"
+      ],
+      "title": "SignalState",
+      "type": "string"
+    }
+  },
+  "$id": "https://warp.local/contracts/signal_event.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One append-only ``signal_events`` row (\u00a76: never overwrite lifecycle history).",
+  "properties": {
+    "actor": {
+      "$ref": "#/$defs/Actor"
+    },
+    "from_state": {
+      "$ref": "#/$defs/SignalState"
+    },
+    "occurred_at": {
+      "format": "date-time",
+      "title": "Occurred At",
+      "type": "string"
+    },
+    "reason": {
+      "maxLength": 280,
+      "minLength": 1,
+      "title": "Reason",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "sequence": {
+      "minimum": 1,
+      "title": "Sequence",
+      "type": "integer"
+    },
+    "signal_id": {
+      "format": "uuid",
+      "title": "Signal Id",
+      "type": "string"
+    },
+    "to_state": {
+      "$ref": "#/$defs/SignalState"
+    }
+  },
+  "required": [
+    "signal_id",
+    "sequence",
+    "from_state",
+    "to_state",
+    "reason",
+    "actor",
+    "occurred_at"
+  ],
+  "title": "SignalEvent",
+  "type": "object",
+  "x-schema-version": "1.0"
+}

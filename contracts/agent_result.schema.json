@@ -1,0 +1,249 @@
+{
+  "$defs": {
+    "AgentName": {
+      "enum": [
+        "COMMANDER",
+        "VANTAGE",
+        "ATLAS",
+        "ORACLE",
+        "QUANT",
+        "SENTINEL",
+        "AEGIS"
+      ],
+      "title": "AgentName",
+      "type": "string"
+    },
+    "AgentStatus": {
+      "enum": [
+        "COMPLETED",
+        "FAILED",
+        "TIMED_OUT",
+        "SKIPPED"
+      ],
+      "title": "AgentStatus",
+      "type": "string"
+    },
+    "Provider": {
+      "enum": [
+        "NVIDIA",
+        "OPENROUTER",
+        "NONE"
+      ],
+      "title": "Provider",
+      "type": "string"
+    },
+    "ProviderCall": {
+      "additionalProperties": false,
+      "description": "Provider, model, usage and latency metadata for the run (\u00a75, ADR-006).",
+      "properties": {
+        "completion_tokens": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Completion Tokens",
+          "type": "integer"
+        },
+        "fallback_reason": {
+          "anyOf": [
+            {
+              "maxLength": 280,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fallback Reason"
+        },
+        "fallback_used": {
+          "default": false,
+          "title": "Fallback Used",
+          "type": "boolean"
+        },
+        "latency_ms": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Latency Ms",
+          "type": "integer"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "output_hash": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Hash"
+        },
+        "prompt_tokens": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Prompt Tokens",
+          "type": "integer"
+        },
+        "prompt_version": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompt Version"
+        },
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "title": "ProviderCall",
+      "type": "object"
+    },
+    "Recommendation": {
+      "enum": [
+        "LONG",
+        "SHORT",
+        "WAIT",
+        "NO_TRADE"
+      ],
+      "title": "Recommendation",
+      "type": "string"
+    }
+  },
+  "$id": "https://warp.local/contracts/agent_result.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "agent": {
+      "$ref": "#/$defs/AgentName"
+    },
+    "assumptions": {
+      "items": {
+        "maxLength": 280,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Assumptions",
+      "type": "array"
+    },
+    "call": {
+      "$ref": "#/$defs/ProviderCall"
+    },
+    "confidence_score": {
+      "maximum": 100,
+      "minimum": 0,
+      "title": "Confidence Score",
+      "type": "integer"
+    },
+    "confidence_type": {
+      "const": "MODEL_CONFIDENCE_NOT_WIN_PROBABILITY",
+      "default": "MODEL_CONFIDENCE_NOT_WIN_PROBABILITY",
+      "title": "Confidence Type",
+      "type": "string"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "maxLength": 280,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error"
+    },
+    "evidence_refs": {
+      "items": {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 50,
+      "title": "Evidence Refs",
+      "type": "array"
+    },
+    "missing_data": {
+      "items": {
+        "maxLength": 280,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Missing Data",
+      "type": "array"
+    },
+    "recommendation": {
+      "$ref": "#/$defs/Recommendation"
+    },
+    "risk_flags": {
+      "items": {
+        "maxLength": 280,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Risk Flags",
+      "type": "array"
+    },
+    "run_id": {
+      "format": "uuid",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/AgentStatus"
+    },
+    "summary": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Summary",
+      "type": "string"
+    }
+  },
+  "required": [
+    "run_id",
+    "agent",
+    "status",
+    "recommendation",
+    "confidence_score",
+    "summary",
+    "call"
+  ],
+  "title": "AgentResult",
+  "type": "object",
+  "x-schema-version": "1.0"
+}
