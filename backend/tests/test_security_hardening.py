@@ -39,16 +39,19 @@ def test_pending_migrations_empty_after_0006(db: Any) -> None:
 
 
 def test_failed_auth_persisted_and_blocks(client: TestClient, db: Any) -> None:
+    """The MAX_FAILURES-th bad attempt itself is refused with 429 (fail-closed at the threshold)."""
     bad = {"Authorization": "Bearer nope", "Fly-Client-IP": "203.0.113.9"}
     codes = [client.get("/api/v1/admin/queue", headers=bad).status_code for _ in range(MAX_FAILURES + 1)]
-    assert codes[:MAX_FAILURES] == [401] * MAX_FAILURES
-    assert codes[MAX_FAILURES] == 429
+    assert codes[: MAX_FAILURES - 1] == [401] * (MAX_FAILURES - 1)
+    assert codes[MAX_FAILURES - 1] == 429
+    assert codes[MAX_FAILURES] == 429  # stays blocked
     assert db.execute("select count(*) from auth_failures").fetchone() == (MAX_FAILURES,)
     actions = [r[0] for r in db.execute("select action from audit_log order by id").fetchall()]
     assert "AUTH_BLOCK" in actions
 
 
 def test_block_survives_new_client_instance(client: TestClient) -> None:
+    """The limit must hold across processes: a fresh app against the same DB is still blocked."""
     bad = {"Authorization": "Bearer nope", "Fly-Client-IP": "198.51.100.7"}
     for _ in range(MAX_FAILURES):
         client.get("/api/v1/admin/queue", headers=bad)
