@@ -28,7 +28,7 @@ Tables, all server-side:
 
 `0001_initial` creates those tables from the models. `0002_supabase_guard` adds the lookup indexes and, on Postgres only, enables and forces row-level security. It revokes `anon` and `authenticated` when those roles exist. There is no policy that allows the Data API to read or write. The SQLAlchemy role is the database role in the connection string, which on Supabase is the `postgres` role and bypasses row-level security. The anon key and the service-role key are not read by this app and must not be added to the frontend.
 
-No production rows were copied or deleted. `DATABASE_URL` was unset here, so this change did not connect to a live project.
+No production rows were copied or deleted. `DATABASE_URL` was unset here. A read-only Fly check on 2026-12-01 found no `tradedesk-prod` app and no `DATABASE_URL` secret, so this change did not connect to a live project. The other Fly app, `warp3c-bayue`, is stopped and stores its own sqlite file. It is not a Supabase database and it is not a migration target for this desk.
 
 ## Fly and the free-plan pool
 

@@ -6,7 +6,7 @@ No secret values are recorded here. The host secret names already in use are `OP
 
 ## 1. Deployment audit
 
-The app is a Fly modular monolith named `tradedesk-prod` in region `sin`. `fly.toml` runs four processes from one image:
+`fly.toml` names a Fly app `tradedesk-prod` in region `sin` and runs four processes from one image. A read-only check on 2026-12-01, using the Fly token already in this workspace, found no app with that name. The token can see one personal org. Its apps are a suspended builder and `warp3c-bayue`. `warp3c-bayue` is a different program: its machine is stopped, its release v53 completed on 2026-11-28, and its database is a sqlite file at `/data/warp.db`. It has no `DATABASE_URL`. This pull request does not start that app and does not copy its secrets.
 
 | Process | Command | Machine |
 | --- | --- | --- |
@@ -70,18 +70,20 @@ The production build in this audit emitted `assets/index-CYiuDVQC.js`. It was no
 
 ## 7. Test evidence
 
-Commands run in this workspace on the audit branch:
+Commands run in this workspace on `feat/production-readiness-audit` after the Supabase amendment. The frontend was not changed by that amendment; its results are from the earlier audit commit on the same branch.
 
 | Check | Result |
 | --- | --- |
-| `ruff check src tests` | Passed |
-| `mypy src` | Passed, 57 files |
-| `pytest -q --tb=line --disable-warnings` | 38 passed |
+| `python3 -m ruff check src tests` | Passed |
+| `python3 -m mypy src` | Passed, 57 files |
+| `python3 -m pytest -q --tb=short --disable-warnings` | 40 passed |
 | `npm test` | 2 passed |
 | `npm run typecheck` | Passed |
 | `PAGES_BASE=/warp_tradingdesk/ npm run build` | Passed |
 
-GitHub Actions on this account has been failing in about two seconds with an empty step list and `runner_id` 0. That is the billing lock. This document does not claim a green Actions run. If the pull request check fails the same way, the table above is the evidence for this commit.
+The two tests added after the first audit commit cover the Supabase URL check, the pool sizes, the 500 MB warning, and database-URL redaction. `docs/test-report.md` records the same 40.
+
+GitHub Actions run `46594951238` for commit `b1d98f2fe3cba8a67c5048850f9a7bf2a05af31d` failed. Job `test` (`142461627976`) ran from 2026-12-01T07:00:59Z to 2026-12-01T07:01:02Z, with `steps` empty and `runner_id` 0. No test step started. That is the account billing lock. This document does not claim a green Actions run.
 
 ## 8. Fixes in this pull request
 
@@ -97,12 +99,12 @@ GitHub Actions on this account has been failing in about two seconds with an emp
 
 The current database is SQLAlchemy, not a Supabase client. Local and tests use sqlite. Production previously accepted any non-sqlite URL. It now requires a Supabase Postgres URL. API, worker, and bot all open `DATABASE_URL`. The frontend has no database client and no Supabase key.
 
-`DATABASE_URL`, `DATABASE_MIGRATION_URL`, `SUPABASE_URL`, and the Supabase key names were unset in this workspace, so a live connection was not made. No production data was copied or deleted. The architecture, free-plan limits checked on 2026-12-01, and the backup limits are in `docs/database.md`.
+`DATABASE_URL`, `DATABASE_MIGRATION_URL`, `SUPABASE_URL`, and the Supabase key names were unset in this workspace. The Fly org visible to this token has no `DATABASE_URL` secret and no `tradedesk-prod` app, so a live Supabase connection was not made and no migration was run. No production data was copied or deleted. The architecture, free-plan limits checked on 2026-12-01, and the backup limits are in `docs/database.md`.
 
 ## 10. Remaining blockers
 
-- The Fly app revision was not confirmed. There is no deploy workflow, and this PR must not be deployed from the audit.
-- `DATABASE_URL` is unset here, so the Supabase project was not opened. Set the session-pooler URL on Fly before the first migration. Do not paste it into the repo.
+- `tradedesk-prod` does not exist in the Fly org this token can read. `warp3c-bayue` is stopped, uses sqlite, and is not this desk. There is no running revision to compare with `main`. This PR must not be deployed from the audit.
+- No Supabase project was opened. `DATABASE_URL` is unset here and is not set on the only Fly app. Do not infer a migration from the sqlite tests. Set the session-pooler URL on the desk app before the first migration, and do not paste it into the repo.
 - Live XAU candles are not on TradingView yet. The fixture test is the paper-lifecycle evidence.
 - NVIDIA has not been called live. The pinned id is unverified. OpenRouter was verified on 2026-11-30.
 - Live Telegram delivery is unverified.

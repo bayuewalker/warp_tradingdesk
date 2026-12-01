@@ -1,6 +1,6 @@
 # Test report
 
-Run on 2026-12-01 from the production-readiness branch. No live provider keys were used. No secret values are recorded here.
+Run on 2026-12-01 from `feat/production-readiness-audit` after commit `b1d98f2fe3cba8a67c5048850f9a7bf2a05af31d`. No live provider keys were used. No secret values are recorded here. The pytest count is 40. An earlier sentence in `docs/production-readiness.md` said 38; that counted the audit before the two Supabase tests. Both documents now say 40.
 
 ## Commands
 
