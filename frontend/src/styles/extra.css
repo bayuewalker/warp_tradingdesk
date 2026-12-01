@@ -9,3 +9,4 @@
 .empty{color:var(--muted);font-size:12px}
 .tg-bubble b{color:#fff}
 .tg-bubble code{color:#a5f3fc}
+@media (max-width:640px){.foot-mode{display:none}}

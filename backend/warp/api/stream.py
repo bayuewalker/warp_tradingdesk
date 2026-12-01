@@ -22,7 +22,7 @@ log = logging.getLogger("warp.api.stream")
 
 CHANNEL: Final = "warp_desk"
 PING_S: Final = 15.0
-DEBOUNCE_S: Final = 0.4
+DEBOUNCE_S: Final = 1.0  # market refresh writes 7 snapshots in a burst: coalesce them
 RETRY_MS: Final = 3000
 MAX_SUBSCRIBERS: Final = 64
 QUEUE_MAX: Final = 256

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { App, MODE_LABEL } from "./App";
 import { deskFixture } from "./test/fixture";
+import { isHeartbeatOnly } from "./lib/api";
 import { telegramHtml } from "./views/Signals";
 
 type Handler = () => void;
@@ -52,7 +53,7 @@ describe("W.A.R.P dashboard", () => {
     render(<App />);
     expect(await screen.findByText(/No data shown: offline/)).toBeInTheDocument();
     expect(screen.getByTestId("conn-state")).toHaveTextContent("API OFFLINE");
-    expect(screen.getByTestId("last-updated")).toHaveTextContent("UPDATED —");
+    expect(screen.getByTestId("last-updated")).toHaveTextContent("—");
   });
 
   it("renders the overview from /api/v1/desk", async () => {
@@ -129,6 +130,12 @@ describe("W.A.R.P dashboard", () => {
     expect(await screen.findByText("BBBBBBBB")).toBeInTheDocument();
     expect(await screen.findByText("RR_BELOW_MIN")).toBeInTheDocument();
     expect(screen.getByText(/No Telegram message: signal rejected/)).toBeInTheDocument();
+  });
+
+  it("throttles heartbeat-only change events", () => {
+    expect(isHeartbeatOnly('{"tables":["heartbeats"],"seq":3}')).toBe(true);
+    expect(isHeartbeatOnly('{"tables":["heartbeats","signals"],"seq":4}')).toBe(false);
+    expect(isHeartbeatOnly(undefined)).toBe(false);
   });
 
   it("only lets Telegram formatting tags through", () => {
