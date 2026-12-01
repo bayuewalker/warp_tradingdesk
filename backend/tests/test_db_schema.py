@@ -1,4 +1,4 @@
-"""PR-005 integration tests: migrations, lifecycle triggers, append-only tables and RLS on real PostgreSQL."""
+"""PR-005/PR-027 integration tests: migrations, lifecycle triggers, append-only tables and RLS on real PostgreSQL."""
 
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ TABLES = {
     "heartbeats",
     "system_controls",
     "jobs",
+    "auth_failures",
 }
 VIEWER_TABLES = {
     "candles",
@@ -39,6 +40,14 @@ VIEWER_TABLES = {
     "outbox_messages",
     "heartbeats",
     "system_controls",
+}
+# Internal tables (§12): RLS on, no policy, and no anon/authenticated grants.
+INTERNAL_TABLES = {
+    "agent_runs",
+    "audit_log",
+    "warp_schema_migrations",
+    "jobs",
+    "auth_failures",
 }
 NOW = datetime(2026, 12, 1, 8, 0, tzinfo=UTC)
 Conn = psycopg.Connection[Any]
@@ -94,6 +103,18 @@ def test_policies_only_on_viewer_tables(db: Conn) -> None:
     ).fetchall()
     assert {r[0] for r in rows} == VIEWER_TABLES
     assert all(r[2] == "SELECT" and list(r[3]) == ["authenticated"] for r in rows)
+
+
+def test_internal_tables_have_no_policies_or_public_grants(db: Conn) -> None:
+    """Internal tables: RLS with no policy means anon/authenticated see nothing; grants must be revoked too."""
+    for table in INTERNAL_TABLES:
+        assert db.execute(f"select count(*) from pg_policies where tablename = '{table}'").fetchone() == (0,)  # noqa: S608
+        grants = db.execute(
+            """select grantee from information_schema.role_table_grants
+               where table_schema = 'public' and table_name = %s and grantee in ('anon', 'authenticated')""",
+            (table,),
+        ).fetchall()
+        assert grants == [], f"{table} must not be granted to anon/authenticated"
 
 
 def test_migration_tracking(db: Conn) -> None:
@@ -278,11 +299,11 @@ def test_desk_viewer_can_read_but_not_write(db: Conn) -> None:
         db.execute("update system_controls set enabled = true")
 
 
-@pytest.mark.parametrize("table", ["agent_runs", "audit_log", "warp_schema_migrations", "jobs"])
+@pytest.mark.parametrize("table", sorted(INTERNAL_TABLES))
 def test_internal_tables_hidden_from_viewers(db: Conn, table: str) -> None:
     _as(db, "authenticated", {"sub": "u1", "app_metadata": {"warp_role": "admin"}})
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
-        db.execute(f"select 1 from {table}".encode())  # noqa: S608
+        db.execute(f"select 1 from {table} limit 1".encode())  # noqa: S608
 
 
 def test_user_metadata_cannot_grant_viewer(db: Conn) -> None:
