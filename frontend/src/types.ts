@@ -17,6 +17,7 @@ export type Signal = {
   rank: number;
   status: string;
   created_at?: string;
+  reason_codes?: string[];
   rationale: Record<string, string>;
   flags: Record<string, unknown>;
   agents: { mode: string; model_path: string; risk_votes: Record<string, string> };
@@ -60,7 +61,7 @@ export type Desk = {
     by_timeframe: { name: string; count: number; average_r: number; win_rate: number }[];
     trades: { symbol: string; timeframe: string; realised_r: number; close_reason: string; at: string }[];
     lifecycle: Record<string, number>;
-    edge: { pass: boolean; reasons: string[]; closed: number; thresholds: Record<string, number> };
+    edge: { pass: boolean; reasons: string[]; closed: number; thresholds: Record<string, number>; mean_ci?: number[] };
   };
   agents: {
     id: string;

@@ -1,37 +1,32 @@
 import { useEffect, useRef } from "react";
+import type { StationView } from "./model";
 import type { Candle } from "./types";
 
-export type FloorRole = {
-  id: string;
-  name: string;
-  role: string;
-  color: string;
-  rx: number;
-  ry: number;
-  reported: boolean;
-};
-
 export function TradingFloor({
-  roles,
+  stations,
   candles,
-  symbol,
+  symbolLabel,
+  caption,
   selectedId,
   onSelect,
 }: {
-  roles: FloorRole[];
+  stations: StationView[];
   candles: Candle[];
-  symbol: string;
+  symbolLabel: string;
+  caption: string;
   selectedId: string;
   onSelect: (id: string) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const rolesRef = useRef(roles);
+  const stationsRef = useRef(stations);
   const candlesRef = useRef(candles);
-  const symbolRef = useRef(symbol);
+  const symbolRef = useRef(symbolLabel);
+  const captionRef = useRef(caption);
   const selectedRef = useRef(selectedId);
-  rolesRef.current = roles;
+  stationsRef.current = stations;
   candlesRef.current = candles;
-  symbolRef.current = symbol;
+  symbolRef.current = symbolLabel;
+  captionRef.current = caption;
   selectedRef.current = selectedId;
 
   useEffect(() => {
@@ -42,15 +37,12 @@ export function TradingFloor({
     const draw = () => {
       if (stop) return;
       frame += 1;
-      paint(node, rolesRef.current, candlesRef.current, symbolRef.current, selectedRef.current, frame);
+      paint(node, stationsRef.current, candlesRef.current, symbolRef.current, captionRef.current, selectedRef.current, frame);
       window.requestAnimationFrame(draw);
     };
     draw();
-    const onResize = () => paint(node, rolesRef.current, candlesRef.current, symbolRef.current, selectedRef.current, frame);
-    window.addEventListener("resize", onResize);
     return () => {
       stop = true;
-      window.removeEventListener("resize", onResize);
     };
   }, []);
 
@@ -58,17 +50,19 @@ export function TradingFloor({
     <canvas
       ref={canvas}
       className="floor-canvas"
+      aria-label="Trading floor"
       onClick={(event) => {
         const rect = event.currentTarget.getBoundingClientRect();
-        const x = (event.clientX - rect.left) / rect.width;
-        const y = (event.clientY - rect.top) / rect.height;
+        if (rect.width === 0 || rect.height === 0) return;
+        const x = ((event.clientX - rect.left) / rect.width) * 120;
+        const y = ((event.clientY - rect.top) / rect.height) * 112;
         let closest = "";
-        let best = 0.14;
-        for (const role of roles) {
-          const dist = Math.hypot(role.rx - x, role.ry - y);
+        let best = 18;
+        for (const station of stations) {
+          const dist = Math.hypot(station.x - x, station.y + 8 - y);
           if (dist < best) {
             best = dist;
-            closest = role.id;
+            closest = station.id;
           }
         }
         if (closest) onSelect(closest);
@@ -79,258 +73,185 @@ export function TradingFloor({
 
 function paint(
   node: HTMLCanvasElement,
-  roles: FloorRole[],
+  stations: StationView[],
   candles: Candle[],
-  symbol: string,
+  symbolLabel: string,
+  caption: string,
   selectedId: string,
   frame: number,
 ) {
   const width = node.clientWidth || node.parentElement?.clientWidth || 640;
-  const height = Math.round(width * (width < 640 ? 0.86 : 0.56));
-  const scale = Math.max(0.75, Math.min(1.45, width / 560));
+  if (width < 100) return;
+  const unit = width / 120;
+  const height = Math.round(112 * unit);
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  if (node.width !== Math.round(width * dpr) || node.height !== Math.round(height * dpr)) {
-    node.width = Math.round(width * dpr);
-    node.height = Math.round(height * dpr);
+  const nextWidth = Math.round(width * dpr);
+  const nextHeight = Math.round(height * dpr);
+  if (node.width !== nextWidth || node.height !== nextHeight) {
+    node.width = nextWidth;
+    node.height = nextHeight;
     node.style.height = `${height}px`;
   }
   const ctx = node.getContext("2d");
   if (!ctx) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = false;
+  const fill = (x: number, y: number, w: number, h: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x * unit), Math.round(y * unit), Math.max(1, Math.ceil(w * unit)), Math.max(1, Math.ceil(h * unit)));
+  };
 
-  const wall = height * 0.29;
-  fill(ctx, 0, 0, width, wall, "#121629");
-  fill(ctx, 0, wall, width, height - wall, "#0d101d");
-  ctx.strokeStyle = "#151b30";
-  ctx.lineWidth = 1;
-  const tile = Math.round(26 * scale);
-  for (let x = 0; x < width; x += tile) {
-    ctx.beginPath();
-    ctx.moveTo(x, wall);
-    ctx.lineTo(x, height);
-    ctx.stroke();
+  fill(0, 0, 120, 30, "#0c1226");
+  for (let x = 0; x < 120; x += 8) fill(x, 0, 0.4, 30, "#141e3d");
+  fill(0, 29, 120, 1.2, "#3b82f6");
+  fill(0, 30.2, 120, 0.6, "#22d3ee");
+  for (let y = 31; y < 112; y += 6) {
+    for (let x = 0; x < 120; x += 6) fill(x, y, 6, 6, ((x + y) / 6) % 2 ? "#111833" : "#0e142b");
   }
-  for (let y = wall; y < height; y += tile) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(width, y);
-    ctx.stroke();
+  for (const x of [5, 104]) {
+    fill(x, 4, 12, 20, "#151f42");
+    fill(x, 4, 12, 1, "#3b82f6");
+    fill(x + 3, 10, 6, 6, "#e2e8f0");
+    fill(x + 4, 11, 4, 4, "#3b82f6");
   }
-  fill(ctx, 0, wall - 2, width, 3, "#3b82f6");
-  fill(ctx, 0, wall + 1, width, 1, "#00f0ff");
-  banner(ctx, width * 0.19, wall, scale);
-  banner(ctx, width * 0.81, wall, scale);
-  screen(ctx, width, wall, scale, candles, symbol);
-  plant(ctx, width * 0.08, wall + 10 * scale, scale);
-  plant(ctx, width * 0.92, wall + 10 * scale, scale);
-  sofa(ctx, width * 0.5, height * 0.87, scale);
-  rack(ctx, width * 0.93, height * 0.76, scale, frame);
-
-  const ordered = [...roles].sort((a, b) => a.ry - b.ry);
-  ctx.save();
-  ctx.strokeStyle = "rgba(56, 189, 248, 0.14)";
-  ctx.lineWidth = 1.5;
-  ctx.setLineDash([4, 4]);
-  ctx.beginPath();
-  ordered.forEach((role, index) => {
-    const x = role.rx * width;
-    const y = role.ry * height + 6 * scale;
-    if (index === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  });
-  ctx.stroke();
-  ctx.restore();
-
-  for (const role of ordered) workstation(ctx, role, width, height, scale, frame, role.id === selectedId);
-}
-
-function fill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
-  ctx.fillStyle = color;
-  ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-}
-
-function stroke(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1.2;
-  ctx.strokeRect(Math.round(x) + 0.5, Math.round(y) + 0.5, Math.round(w), Math.round(h));
-}
-
-function banner(ctx: CanvasRenderingContext2D, x: number, wall: number, scale: number) {
-  const w = 28 * scale;
-  const h = wall * 0.68;
-  const y = wall * 0.14;
-  fill(ctx, x - w / 2, y, w, h, "#0b0f1d");
-  stroke(ctx, x - w / 2, y, w, h, "#38bdf8");
-  ctx.fillStyle = "#00f0ff";
-  ctx.font = `700 ${Math.max(8, Math.round(9 * scale))}px "JetBrains Mono", monospace`;
-  ctx.textAlign = "center";
-  ctx.fillText("W+", x, y + h * 0.58);
-}
-
-function screen(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  wall: number,
-  scale: number,
-  candles: Candle[],
-  symbol: string,
-) {
-  const w = width * 0.44;
-  const h = wall * 0.76;
-  const x = (width - w) / 2;
-  const y = wall * 0.11;
-  fill(ctx, x, y, w, h, "#070a12");
-  stroke(ctx, x, y, w, h, "#475569");
-  ctx.fillStyle = "#94a3b8";
-  ctx.font = `${Math.max(9, Math.round(10 * scale))}px "JetBrains Mono", monospace`;
-  ctx.textAlign = "left";
-  ctx.fillText(symbol || "NO SIGNAL", x + 8, y + 14);
+  fill(28, 3, 64, 22, "#070b14");
+  fill(28, 3, 64, 0.8, "#22d3ee");
+  wallCandles(fill, candles);
   if (candles.length < 2) {
     ctx.fillStyle = "#64748b";
+    ctx.font = `${Math.max(9, Math.round(2.4 * unit))}px JetBrains Mono, ui-monospace, monospace`;
     ctx.textAlign = "center";
-    ctx.fillText("No candles", x + w / 2, y + h * 0.62);
-    return;
+    ctx.fillText("NO CANDLES", 60 * unit, 16 * unit);
   }
-  const min = Math.min(...candles.map((candle) => candle.low));
-  const max = Math.max(...candles.map((candle) => candle.high));
-  const span = Math.max(max - min, 1e-9);
-  const pad = 6 * scale;
-  const slot = (w - pad * 2) / candles.length;
-  candles.forEach((candle, index) => {
-    const left = x + pad + index * slot;
-    const yOf = (price: number) => y + pad + (h - pad * 2) * (1 - (price - min) / span);
-    const up = candle.close >= candle.open;
-    const color = up ? "#22c55e" : "#ef4444";
-    fill(ctx, left + slot * 0.4, yOf(candle.high), Math.max(1, slot * 0.2), Math.max(1, yOf(candle.low) - yOf(candle.high)), color);
-    const top = Math.min(yOf(candle.open), yOf(candle.close));
-    fill(ctx, left + slot * 0.15, top, Math.max(2, slot * 0.7), Math.max(2, Math.abs(yOf(candle.close) - yOf(candle.open))), color);
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = `${Math.max(9, Math.round(2.3 * unit))}px JetBrains Mono, ui-monospace, monospace`;
+  ctx.textAlign = "left";
+  ctx.fillText(symbolLabel || "NO SIGNAL", 30 * unit, 6 * unit);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#22d3ee";
+  ctx.fillText(caption, 60 * unit, 27.8 * unit);
+  plant(fill, 2, 24);
+  plant(fill, 113, 24);
+  plant(fill, 2, 100);
+  plant(fill, 113, 100);
+
+  for (const station of stations) {
+    const running = station.status === "RUNNING";
+    const bob = running ? Math.sin(frame / 12) * 0.8 : Math.sin(frame / 80 + station.x) * 0.25;
+    const x = station.x - 16;
+    const y = station.y;
+    const blink = frame % 180 < 8;
+    monitor(fill, ctx, x, y, station.color, unit);
+    monitor(fill, ctx, x + 23, y, station.color, unit);
+    fill(x + 10, y - 1, 12, 8, "#080d1a");
+    fill(x + 10, y - 1, 12, 0.6, running ? station.color : "#334155");
+    ctx.fillStyle = running ? station.color : "#94a3b8";
+    ctx.font = `bold ${Math.max(8, Math.round(2.2 * unit))}px JetBrains Mono, ui-monospace, monospace`;
+    ctx.textAlign = "center";
+    ctx.fillText(station.name.split(" ")[0] ?? station.name, (x + 16) * unit, (y + 4.2) * unit);
+    fill(x - 1, y + 8, 34, 6, "#1e293b");
+    fill(x - 1, y + 8, 34, 0.8, "#334155");
+    fill(x + 1, y + 14, 5, 6, "#172033");
+    fill(x + 26, y + 14, 5, 6, "#172033");
+    fill(x + 13, y + 16, 6, 3, "#131b2e");
+    const led = ledColor(station.status);
+    fill(x + 29, y + 9.4, 1.6, 1.6, led);
+    if (station.id === selectedId) {
+      ctx.strokeStyle = station.color;
+      ctx.lineWidth = Math.max(1, unit * 0.35);
+      ctx.strokeRect(Math.round((x - 2) * unit), Math.round((y - 2) * unit), Math.round(38 * unit), Math.round(24 * unit));
+    }
+    crew(fill, x + 11, y + 8.5 + bob, station, blink);
+    if (running && station.text) bubble(fill, ctx, station, unit);
+  }
+}
+
+function wallCandles(fill: (x: number, y: number, w: number, h: number, color: string) => void, candles: Candle[]) {
+  const slice = candles.slice(-40);
+  if (slice.length < 2) return;
+  const low = Math.min(...slice.map((candle) => candle.low));
+  const high = Math.max(...slice.map((candle) => candle.high));
+  const span = high - low || 1;
+  const yOf = (value: number) => 23 - ((value - low) / span) * 15;
+  slice.forEach((candle, index) => {
+    const x = 30 + index * (56 / slice.length);
+    const color = candle.close >= candle.open ? "#10b981" : "#f43f5e";
+    fill(x + 0.35, yOf(candle.high), 0.4, Math.max(0.4, yOf(candle.low) - yOf(candle.high)), color);
+    fill(x, Math.min(yOf(candle.open), yOf(candle.close)), Math.max(0.7, 40 / slice.length), Math.max(0.6, Math.abs(yOf(candle.open) - yOf(candle.close))), color);
   });
 }
 
-function plant(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number) {
-  fill(ctx, x - 8 * scale, y, 16 * scale, 12 * scale, "#5c3a21");
-  fill(ctx, x - 10 * scale, y - 2 * scale, 20 * scale, 3 * scale, "#7c4d2b");
-  fill(ctx, x - 11 * scale, y - 12 * scale, 8 * scale, 10 * scale, "#15803d");
-  fill(ctx, x + 3 * scale, y - 11 * scale, 8 * scale, 9 * scale, "#16a34a");
-  fill(ctx, x - 5 * scale, y - 18 * scale, 10 * scale, 14 * scale, "#22c55e");
-}
-
-function sofa(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number) {
-  fill(ctx, x - 42 * scale, y - 14 * scale, 84 * scale, 24 * scale, "#161e31");
-  fill(ctx, x - 24 * scale, y - 2 * scale, 48 * scale, 10 * scale, "#5c3317");
-  stroke(ctx, x - 24 * scale, y - 2 * scale, 48 * scale, 10 * scale, "#3b1d0c");
-  fill(ctx, x - 16 * scale, y - 11 * scale, 32 * scale, 6 * scale, "#334155");
-}
-
-function rack(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number, frame: number) {
-  fill(ctx, x - 11 * scale, y, 22 * scale, 34 * scale, "#0f172a");
-  stroke(ctx, x - 11 * scale, y, 22 * scale, 34 * scale, "#334155");
-  for (let row = 0; row < 5; row += 1) {
-    const on = ((frame >> 3) + row) % 3 !== 0;
-    fill(ctx, x - 7 * scale, y + (4 + row * 6) * scale, 4 * scale, 2 * scale, on ? "#22c55e" : "#1e293b");
-    fill(ctx, x + 1 * scale, y + (4 + row * 6) * scale, 5 * scale, 2 * scale, "#00f0ff");
-  }
-}
-
-function workstation(
+function monitor(
+  fill: (x: number, y: number, w: number, h: number, color: string) => void,
   ctx: CanvasRenderingContext2D,
-  role: FloorRole,
-  width: number,
-  height: number,
-  scale: number,
-  frame: number,
-  selected: boolean,
-) {
-  const x = role.rx * width;
-  const y = role.ry * height;
-  const bob = Math.sin(frame * 0.14 + role.rx * 10) * (1.8 * scale);
-  if (selected) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(x, y + 16 * scale, 28 * scale, 12 * scale, 0, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(0, 240, 255, 0.22)";
-    ctx.fill();
-    ctx.strokeStyle = role.color;
-    ctx.stroke();
-    ctx.restore();
-  }
-  if (role.id === "commander") executive(ctx, x, y, scale, bob);
-  else if (role.id === "sentinel") vault(ctx, x, y, scale, bob);
-  else if (role.id === "oracle") crawler(ctx, x, y, scale, bob);
-  else standard(ctx, role, x, y, scale, frame, bob);
-  label(ctx, role, x, y, scale);
-}
-
-function executive(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number, bob: number) {
-  fill(ctx, x - 11 * scale, y - 18 * scale + bob * 0.4, 22 * scale, 18 * scale, "#451a03");
-  stroke(ctx, x - 11 * scale, y - 18 * scale + bob * 0.4, 22 * scale, 18 * scale, "#78350f");
-  fill(ctx, x - 8 * scale, y - 14 * scale + bob, 16 * scale, 13 * scale, "#f8fafc");
-  fill(ctx, x - 6 * scale, y - 10 * scale + bob, 12 * scale, 5 * scale, "#0f172a");
-  fill(ctx, x - 4 * scale, y - 9 * scale + bob, 3 * scale, 3 * scale, "#fbbf24");
-  fill(ctx, x + 1 * scale, y - 9 * scale + bob, 3 * scale, 3 * scale, "#fbbf24");
-  fill(ctx, x - 32 * scale, y - 1 * scale, 64 * scale, 18 * scale, "#332219");
-  fill(ctx, x - 32 * scale, y - 1 * scale, 64 * scale, 4 * scale, "#573b2c");
-  fill(ctx, x + 18 * scale, y - 7 * scale, 6 * scale, 5 * scale, "#fbbf24");
-  fill(ctx, x - 8 * scale, y + 2 * scale, 12 * scale, 7 * scale, "#e2e8f0");
-}
-
-function vault(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number, bob: number) {
-  fill(ctx, x - 26 * scale, y - 2 * scale, 52 * scale, 16 * scale, "#1e293b");
-  stroke(ctx, x - 26 * scale, y - 2 * scale, 52 * scale, 16 * scale, "#334155");
-  fill(ctx, x - 22 * scale, y - 15 * scale, 16 * scale, 14 * scale, "#475569");
-  stroke(ctx, x - 22 * scale, y - 15 * scale, 16 * scale, 14 * scale, "#94a3b8");
-  fill(ctx, x - 16 * scale, y - 10 * scale, 4 * scale, 4 * scale, "#fb7185");
-  fill(ctx, x + 2 * scale, y - 14 * scale + bob, 14 * scale, 12 * scale, "#fb923c");
-  fill(ctx, x + 4 * scale, y - 10 * scale + bob, 10 * scale, 4 * scale, "#090b10");
-  fill(ctx, x + 6 * scale, y - 9 * scale + bob, 2 * scale, 2 * scale, "#fef08a");
-  fill(ctx, x + 10 * scale, y - 9 * scale + bob, 2 * scale, 2 * scale, "#fef08a");
-}
-
-function crawler(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number, bob: number) {
-  fill(ctx, x - 16 * scale, y - 16 * scale, 12 * scale, 3 * scale, "#94a3b8");
-  fill(ctx, x - 11 * scale, y - 13 * scale, 3 * scale, 11 * scale, "#64748b");
-  fill(ctx, x + 14 * scale, y - 18 * scale, 6 * scale, 16 * scale, "#cbd5e1");
-  fill(ctx, x + 15 * scale, y - 21 * scale, 4 * scale, 3 * scale, "#c084fc");
-  fill(ctx, x - 6 * scale, y - 12 * scale + bob, 14 * scale, 12 * scale, "#a855f7");
-  fill(ctx, x - 4 * scale, y - 8 * scale + bob, 10 * scale, 4 * scale, "#090b10");
-  fill(ctx, x - 2 * scale, y - 7 * scale + bob, 2 * scale, 2 * scale, "#e9d5ff");
-  fill(ctx, x + 2 * scale, y - 7 * scale + bob, 2 * scale, 2 * scale, "#e9d5ff");
-}
-
-function standard(
-  ctx: CanvasRenderingContext2D,
-  role: FloorRole,
   x: number,
   y: number,
-  scale: number,
-  frame: number,
-  bob: number,
+  color: string,
+  unit: number,
 ) {
-  fill(ctx, x - 28 * scale, y - 4 * scale, 56 * scale, 16 * scale, "#1e2436");
-  fill(ctx, x - 28 * scale, y - 4 * scale, 56 * scale, 3 * scale, "#334155");
-  stroke(ctx, x - 28 * scale, y - 4 * scale, 56 * scale, 16 * scale, "#0f172a");
-  [-22, -8, 8].forEach((offset, index) => {
-    fill(ctx, x + offset * scale, y - 17 * scale, 14 * scale, 11 * scale, "#090d16");
-    stroke(ctx, x + offset * scale, y - 17 * scale, 14 * scale, 11 * scale, "#475569");
-    const wave = ((frame + index * 9) % 10) + 2;
-    fill(ctx, x + (offset + 2) * scale, y - 13 * scale, wave * scale, 2 * scale, role.color);
-    fill(ctx, x + (offset + 2) * scale, y - 10 * scale, (10 - wave * 0.5) * scale, 1.5 * scale, "#38bdf8");
-  });
-  fill(ctx, x - 8 * scale, y - 3 * scale + bob, 16 * scale, 13 * scale, role.color);
-  stroke(ctx, x - 8 * scale, y - 3 * scale + bob, 16 * scale, 13 * scale, "#090b10");
-  fill(ctx, x - 6 * scale, y + 1 * scale + bob, 12 * scale, 4 * scale, "#090b10");
-  fill(ctx, x - 4 * scale, y + 2 * scale + bob, 2.5 * scale, 2 * scale, "#ffffff");
-  fill(ctx, x + 1.5 * scale, y + 2 * scale + bob, 2.5 * scale, 2 * scale, "#ffffff");
-  fill(ctx, x - 5 * scale, y + 11 * scale, 10 * scale, 4 * scale, "#0f172a");
+  fill(x, y, 9, 7, "#080d1a");
+  fill(x, y, 9, 0.5, color);
+  ctx.strokeStyle = "#1e293b";
+  ctx.lineWidth = Math.max(1, unit * 0.2);
+  ctx.beginPath();
+  ctx.moveTo((x + 1.2) * unit, (y + 5.2) * unit);
+  ctx.lineTo((x + 7.4) * unit, (y + 5.2) * unit);
+  ctx.stroke();
 }
 
-function label(ctx: CanvasRenderingContext2D, role: FloorRole, x: number, y: number, scale: number) {
-  ctx.font = `700 ${Math.max(8, Math.round(7.5 * scale))}px "JetBrains Mono", monospace`;
-  ctx.textAlign = "center";
-  const textW = ctx.measureText(role.name).width + 8;
-  const labelY = y - 22 * scale;
-  fill(ctx, x - textW / 2, labelY - 8 * scale, textW, 10 * scale, "rgba(9, 11, 16, 0.88)");
-  ctx.fillStyle = role.color;
-  ctx.fillText(role.name, x, labelY);
+function plant(fill: (x: number, y: number, w: number, h: number, color: string) => void, x: number, y: number) {
+  fill(x, y + 5, 5, 4, "#6b3f2a");
+  fill(x + 1, y + 4, 3, 1, "#8a5a3c");
+  fill(x + 1, y, 1, 5, "#10b981");
+  fill(x + 3, y + 1, 1, 4, "#10b981");
+  fill(x + 2, y - 1, 1, 5, "#34d399");
+}
+
+function crew(
+  fill: (x: number, y: number, w: number, h: number, color: string) => void,
+  x: number,
+  y: number,
+  station: StationView,
+  blink: boolean,
+) {
+  fill(x + 1, y, 8, 1, station.color);
+  fill(x, y + 1, 10, 7, station.color);
+  fill(x + 1, y + 8, 8, 1, station.color);
+  fill(x + 2, y + 3, 2.2, 2.4, "#fff");
+  fill(x + 5.8, y + 3, 2.2, 2.4, "#fff");
+  fill(x + 3, y + (blink ? 4.5 : 3.8), 1.2, blink ? 0.5 : 1.4, "#0f172a");
+  fill(x + 6.6, y + (blink ? 4.5 : 3.8), 1.2, blink ? 0.5 : 1.4, "#0f172a");
+  if (station.id === "atlas") fill(x + 1, y + 2.4, 8, 1.8, "#38bdf899");
+  else if (station.id === "risk") {
+    fill(x, y - 1.5, 10, 2, "#facc15");
+    fill(x + 3, y - 2.5, 4, 1, "#facc15");
+  } else if (station.id === "commander") fill(x + 3, y - 1.6, 4, 1.6, "#fbbf24");
+  else if (station.id === "vantage") fill(x + 3, y - 2.6, 4, 2.6, station.color);
+  else fill(x + 4, y - 1.5, 2, 1.5, "#fff");
+}
+
+function bubble(
+  fill: (x: number, y: number, w: number, h: number, color: string) => void,
+  ctx: CanvasRenderingContext2D,
+  station: StationView,
+  unit: number,
+) {
+  const message = station.text.slice(0, 24);
+  ctx.font = `${Math.max(8, Math.round(2 * unit))}px Inter, sans-serif`;
+  ctx.textAlign = "left";
+  const width = ctx.measureText(message).width / unit + 3;
+  const x = Math.min(118 - width, Math.max(2, station.x - width / 2));
+  const y = station.y - 7;
+  fill(x, y, width, 4.2, "#f1f5f9");
+  fill(station.x - 0.6, y + 4.2, 1.2, 1.4, "#f1f5f9");
+  ctx.fillStyle = "#060911";
+  ctx.fillText(message, (x + 1.5) * unit, (y + 3) * unit);
+}
+
+function ledColor(status: string): string {
+  if (status === "RUNNING") return "#f59e0b";
+  if (status === "DONE" || status === "OPEN" || status === "TP1_HIT" || status.startsWith("CLOSED")) return "#10b981";
+  if (status === "FAILED" || status === "REJECTED" || status === "INVALIDATED") return "#f43f5e";
+  if (status === "NO NEWS" || status === "UNAVAILABLE" || status === "HELD" || status === "EXPIRED" || status === "LOADING") return "#f59e0b";
+  return "#334155";
 }
