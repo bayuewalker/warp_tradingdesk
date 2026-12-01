@@ -122,3 +122,5 @@ Append-only. Newest entries at the bottom. Times are WIB (UTC+7).
 - Frontend rebuilt from `blueprint-v1-prototype.html`: its CSS verbatim, all ten views/components with real data, SSE with
   15 s polling fallback and a connection/last-updated indicator; simulation and paper controls disabled (phase 2).
 - `no-sample-data.test.ts` fails the build on hardcoded sample arrays, seeded ledgers or `Math.random` in components.
+- Merged #20 (`3e97128`, Fly v11) and polish #21 (`e2a80f9`, Fly v12). Visual diff vs prototype at 1440x900 and 390x844
+  saved under `/workspace/warp-ui/compare/` (box). Live: SSE `hello` + `change` events observed from production.
