@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, Float, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, DateTime, Float, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -58,6 +58,7 @@ class CandidateRow(Base):
 
 class AgentRunRow(Base):
     __tablename__ = "agent_runs"
+    __table_args__ = (Index("ix_agent_runs_recent", "started_at", "id"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     candidate_id: Mapped[str] = mapped_column(String(36), index=True)
@@ -123,6 +124,7 @@ class SignalRow(Base):
 
 class SignalEventRow(Base):
     __tablename__ = "signal_events"
+    __table_args__ = (Index("ix_signal_events_lookup", "signal_id", "to_status", "at"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     signal_id: Mapped[str] = mapped_column(String(36), index=True)
@@ -135,6 +137,7 @@ class SignalEventRow(Base):
 
 class ValidationRow(Base):
     __tablename__ = "validations"
+    __table_args__ = (Index("ix_validations_signal", "signal_id"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     signal_id: Mapped[str | None] = mapped_column(String(36), nullable=True)

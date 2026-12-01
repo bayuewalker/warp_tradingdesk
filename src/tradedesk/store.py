@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import time
 from datetime import UTC, datetime, timedelta
+from urllib.parse import urlparse
 
-from sqlalchemy import create_engine, select, update
+from sqlalchemy import create_engine, select, text, update
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
@@ -34,7 +36,51 @@ def make_engine(url: str) -> Engine:
             connect_args={"check_same_thread": False},
             poolclass=StaticPool,
         )
-    return create_engine(url)
+    options = postgres_engine_options(url)
+    return create_engine(url, **options)
+
+
+def postgres_engine_options(url: str) -> dict[str, object]:
+    """Small server-side pool. Transaction pooler mode cannot keep prepared statements."""
+    port = urlparse(url).port
+    connect_args: dict[str, object] = {"connect_timeout": 10}
+    if "sslmode=" not in url:
+        connect_args["sslmode"] = "require"
+    if port == 6543:
+        connect_args["prepare_threshold"] = None
+        pool_size = 1
+    else:
+        pool_size = 2
+    return {
+        "pool_pre_ping": True,
+        "pool_size": pool_size,
+        "max_overflow": 0,
+        "pool_timeout": 10,
+        "connect_args": connect_args,
+    }
+
+
+FREE_PLAN_BYTES = 500 * 1024 * 1024
+_CAPACITY_WARN_BYTES = int(FREE_PLAN_BYTES * 0.8)
+
+
+def capacity_warning(size_bytes: int | None) -> str | None:
+    """Name the free-plan limit when a Postgres database is close to it. sqlite has no such cap here."""
+    if size_bytes is None:
+        return None
+    if size_bytes >= FREE_PLAN_BYTES:
+        return "database size is at the Supabase free-plan limit of 500 MB"
+    if size_bytes >= _CAPACITY_WARN_BYTES:
+        return "database size is near the Supabase free-plan limit of 500 MB"
+    return None
+
+
+def database_size_bytes(engine: Engine) -> int | None:
+    if engine.dialect.name != "postgresql":
+        return None
+    with engine.connect() as connection:
+        value = connection.execute(text("SELECT pg_database_size(current_database())")).scalar()
+    return int(value) if isinstance(value, int) else None
 
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:
@@ -472,7 +518,30 @@ def _notification(signal_id: str, chat_id: str, kind: str, text: str) -> Notific
     )
 
 
-def init_database(url: str) -> tuple[Engine, sessionmaker[Session]]:
-    engine = make_engine(url)
-    Base.metadata.create_all(engine)
-    return engine, make_session_factory(engine)
+def init_database(url: str, attempts: int = 3) -> tuple[Engine, sessionmaker[Session]]:
+    last: Exception | None = None
+    for attempt in range(max(attempts, 1)):
+        engine: Engine | None = None
+        try:
+            engine = make_engine(url)
+            with engine.connect() as connection:
+                connection.execute(text("SELECT 1"))
+            Base.metadata.create_all(engine)
+            return engine, make_session_factory(engine)
+        except Exception as exc:
+            last = exc
+            if engine is not None:
+                engine.dispose()
+            if attempt + 1 < attempts:
+                time.sleep(0.2)
+    raise _connection_error(last)
+
+
+def _connection_error(exc: Exception | None) -> RuntimeError:
+    text_value = "" if exc is None else str(exc)
+    if "@" in text_value or "password" in text_value.lower():
+        return RuntimeError("database connection failed")
+    line = text_value.splitlines()[0][:180] if text_value else "database connection failed"
+    if line == "database connection failed":
+        return RuntimeError(line)
+    return RuntimeError(f"database connection failed: {line}")

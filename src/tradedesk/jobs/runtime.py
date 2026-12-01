@@ -4,9 +4,11 @@ from datetime import datetime, timedelta
 from typing import Any
 
 import httpx
+from sqlalchemy.engine import Engine
 
 from tradedesk.agents.graph import GraphAgent, StubAgent
 from tradedesk.core.clock import SystemClock
+from tradedesk.core.logging import get_logger
 from tradedesk.core.safety import enforce_worker
 from tradedesk.core.settings import Bundle, Settings
 from tradedesk.data.adapters import BybitAdapter, TwelveDataAdapter, drop_forming
@@ -17,7 +19,9 @@ from tradedesk.notify.outbox import Sender, deliver
 from tradedesk.notify.telegram import TelegramSender
 from tradedesk.outcomes.track import track_outcomes
 from tradedesk.screener.discovery import TradingViewDiscovery
-from tradedesk.store import Repository, init_database
+from tradedesk.store import Repository, capacity_warning, database_size_bytes, init_database
+
+log = get_logger("worker")
 
 
 class _TradingViewScanner:
@@ -60,6 +64,7 @@ def execute(timeframe: str) -> dict[str, object]:
         router: LLMRouter | None = None
         repo = Repository(session)
         _beat(repo, "running")
+        _warn_capacity(_engine)
         if settings.agent_backend == "graph":
             router = LLMRouter(
                 bundle.llm,
@@ -125,6 +130,16 @@ def settle(repo: Repository, bundle: Bundle, router: LLMRouter | None, sender: S
     if sender is not None:
         deliver(repo, sender)
     repo.commit()
+
+
+def _warn_capacity(engine: Engine) -> None:
+    try:
+        warning = capacity_warning(database_size_bytes(engine))
+    except Exception:  # noqa: BLE001 - a size probe must not stop a paper cycle
+        log.warning("database_capacity", reason="size check skipped")
+        return
+    if warning:
+        log.warning("database_capacity", reason=warning)
 
 
 def _beat(repo: Repository, status: str) -> None:
