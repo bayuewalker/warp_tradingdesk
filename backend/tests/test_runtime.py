@@ -229,3 +229,26 @@ def test_process_runs_and_stops_on_sigterm(monkeypatch: pytest.MonkeyPatch, db_d
         timer.cancel()
         signal.signal(signal.SIGTERM, signal.SIG_DFL)
         signal.signal(signal.SIGINT, signal.default_int_handler)
+
+
+def test_scheduler_enqueues_pipeline_jobs_when_enabled(db: Conn, db_dsn: str) -> None:
+    s = Scheduler(_connector(db_dsn), ProcessState("scheduler", 90), "s1", pipeline_enabled=True)
+    try:
+        s.run_once()
+        types = {r[0] for r in db.execute("select job_type from jobs").fetchall()}
+        assert types == {"HEARTBEAT", "REFRESH_MARKET", "SCREEN_UNIVERSE"}
+    finally:
+        s.close()
+
+
+def test_worker_build_registers_pipeline_handlers(monkeypatch: pytest.MonkeyPatch) -> None:
+    from warp.core.settings import get_settings
+    from warp.entrypoints import worker as wk
+
+    monkeypatch.setenv("PIPELINE_ENABLED", "true")
+    get_settings.cache_clear()
+    w = wk._build(lambda: None, ProcessState("worker", 62), "w1")
+    assert {JobType.HEARTBEAT, JobType.ANALYZE_CANDIDATE, JobType.DELIVER_OUTBOX} <= set(w.handlers)
+    monkeypatch.delenv("PIPELINE_ENABLED")
+    get_settings.cache_clear()
+    assert set(wk._build(lambda: None, ProcessState("worker", 62), "w1").handlers) == {JobType.HEARTBEAT}

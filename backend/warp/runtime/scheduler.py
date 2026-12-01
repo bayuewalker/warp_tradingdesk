@@ -28,6 +28,34 @@ HEARTBEAT_PERIOD_S = 60
 TICK_NAMESPACE = uuid.UUID("6f1d8a3e-7c1b-4a52-9a0e-5f3b2c1d0e9f")
 
 
+SCREEN_PERIOD_S = 900
+SCREEN_OFFSET_S = 120  # screen 2 minutes after each quarter hour, so the H1 close is in the vendor data
+
+
+def periodic_job(job_type: JobType, key: str, now: datetime, priority: int) -> JobEnvelope:
+    return JobEnvelope(
+        job_id=uuid.uuid4(),
+        job_type=job_type,
+        entity_type=EntityType.SCHEDULE_TICK,
+        entity_id=uuid.uuid5(TICK_NAMESPACE, key),
+        idempotency_key=key,
+        max_attempts=2,
+        priority=priority,
+        created_at=now,
+        available_at=now,
+        correlation=Correlation(),
+    )
+
+
+def pipeline_jobs(now: datetime) -> list[JobEnvelope]:
+    """M2 cadence: market refresh every minute, universe screen every 15 minutes (idempotent per bucket)."""
+    ts = int(now.timestamp())
+    return [
+        periodic_job(JobType.REFRESH_MARKET, f"refresh:{ts // HEARTBEAT_PERIOD_S}", now, 4),
+        periodic_job(JobType.SCREEN_UNIVERSE, f"screen:{(ts - SCREEN_OFFSET_S) // SCREEN_PERIOD_S}", now, 5),
+    ]
+
+
 def heartbeat_job(now: datetime) -> JobEnvelope:
     """One HEARTBEAT job per minute bucket; the idempotency key makes re-enqueues (and failovers) harmless."""
     bucket = int(now.timestamp()) // HEARTBEAT_PERIOD_S
@@ -53,7 +81,9 @@ class Scheduler:
         state: ProcessState,
         instance: str,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        pipeline_enabled: bool = False,
     ) -> None:
+        self.pipeline_enabled = pipeline_enabled
         self._connect = connect
         self.state = state
         self.instance = instance
@@ -82,8 +112,11 @@ class Scheduler:
         if not lock.held and lock.try_acquire():
             log.info("leader lock acquired", extra={"instance": self.instance, "lock_key": lock.key})
         if lock.held:
-            if queue.enqueue(conn, heartbeat_job(self._now())):
-                self.enqueued += 1
+            now = self._now()
+            jobs = [heartbeat_job(now), *(pipeline_jobs(now) if self.pipeline_enabled else [])]
+            for job in jobs:
+                if queue.enqueue(conn, job):
+                    self.enqueued += 1
             self.reaped += queue.reap_expired(conn)
         details = {"leader": lock.held, "enqueued": self.enqueued, "reaped": self.reaped}
         beat(conn, "scheduler", self.instance, details)

@@ -16,6 +16,8 @@ from warp.db import migrate
 
 TABLES = {
     "warp_schema_migrations",
+    "candles",
+    "market_snapshots",
     "candidate_events",
     "signals",
     "signal_events",
@@ -28,6 +30,8 @@ TABLES = {
     "jobs",
 }
 VIEWER_TABLES = {
+    "candles",
+    "market_snapshots",
     "candidate_events",
     "signals",
     "signal_events",

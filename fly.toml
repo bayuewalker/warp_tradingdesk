@@ -24,6 +24,14 @@ primary_region = "sin"
   LIVE_EXECUTION_ENABLED = "false"
   MT5_EXECUTION_ENABLED = "false"
   THREECOMMAS_EXECUTION_ENABLED = "false"
+  # M2 signal pipeline (ADR-009). Signals only: these switch on screening/analysis/Telegram delivery, never execution.
+  PIPELINE_ENABLED = "true"
+  TELEGRAM_DELIVERY_ENABLED = "true"
+  # Model ids verified live 2026-12-01 (ADR-009).
+  NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
+  NVIDIA_MODEL_DEFAULT = "nvidia/nemotron-3.5-lightning-30b-a3b"
+  OPENROUTER_MODEL_DEFAULT = "deepseek/deepseek-chat-v3.1"
+  LLM_OPENROUTER_DAILY_CALLS = "50"
 
 [processes]
   api = "python -m warp.entrypoints.web"

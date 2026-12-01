@@ -34,6 +34,15 @@ class Settings(BaseSettings):
     OPENROUTER_API_KEY: SecretStr | None = None
     OPENROUTER_MODEL_DEFAULT: str | None = None
 
+    # M2 pipeline switches (both default off so tests and local runs never touch the network or Telegram).
+    PIPELINE_ENABLED: bool = False
+    TELEGRAM_DELIVERY_ENABLED: bool = False
+    # LLM budget caps (ADR-009). OpenRouter is the paid fallback (account credit limit 50): hard daily caps.
+    LLM_NVIDIA_DAILY_CALLS: int = 600
+    LLM_OPENROUTER_DAILY_CALLS: int = 50
+    LLM_OPENROUTER_DAILY_TOKENS: int = 150_000
+    LLM_MAX_ANALYSES_PER_HOUR: int = 8
+
     TELEGRAM_BOT_TOKEN: SecretStr | None = None
     TELEGRAM_ALLOWED_CHAT_IDS: str | None = None
 

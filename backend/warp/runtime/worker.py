@@ -23,8 +23,8 @@ Connect = Callable[[], psycopg.Connection[Any]]
 
 POLL_INTERVAL_S = 2.0
 HEARTBEAT_INTERVAL_S = 15.0
-CLAIM_BATCH = 5
-LEASE_S = 120
+CLAIM_BATCH = 1  # one job at a time: analysis jobs are long; leases must not expire mid-run
+LEASE_S = 600
 
 
 class Worker:
@@ -34,6 +34,7 @@ class Worker:
         state: ProcessState,
         instance: str,
         handlers: dict[JobType, Handler] | None = None,
+        extra_handlers: dict[JobType, Handler] | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._connect = connect
@@ -43,6 +44,7 @@ class Worker:
         self.handlers: dict[JobType, Handler] = (
             dict(handlers) if handlers is not None else {JobType.HEARTBEAT: self._handle_heartbeat}
         )
+        self.handlers.update(extra_handlers or {})
         self.last_heartbeat_job: str | None = None
         self._clock = clock
         self._conn: psycopg.Connection[Any] | None = None
@@ -75,8 +77,8 @@ class Worker:
         )
         for job in jobs:
             try:
-                with conn.transaction():
-                    self.handlers[job.job_type](conn, job)
+                # Handlers own their transactions (LLM calls must never run inside an open transaction).
+                self.handlers[job.job_type](conn, job)
             except Exception as exc:
                 self.failed += 1
                 status = queue.fail(conn, job.job_id, self.worker_id, f"{type(exc).__name__}: {exc}")
