@@ -62,6 +62,7 @@ function App() {
   }, []);
 
   const offline = desk === null;
+  const stale = Boolean(error) && desk !== null;
   const signals = desk?.signals ?? [];
   const current = signals.find((row) => row.short_id === selectedSignal) ?? signals.find((row) => row.symbol === "XAU/USD") ?? signals[0];
 
@@ -109,9 +110,9 @@ function App() {
             </div>
           </div>
           <div className="head-actions">
-            <span className={offline ? "badge off" : desk?.paused ? "badge off" : "badge"}>
-              <span className={offline || desk?.paused ? "dot" : "dot live"} />
-              {offline ? "UNSET" : desk?.paused ? "HELD" : "FEED"}
+            <span className={offline || stale || desk?.paused ? "badge off" : "badge"}>
+              <span className={offline || stale || desk?.paused ? "dot" : "dot live"} />
+              {offline ? "UNSET" : stale ? "STALE" : desk?.paused ? "HELD" : "FEED"}
             </span>
             {offline ? null : <Equity desk={desk} offline={offline} />}
             <button className="icon-btn" aria-label="Show live rules" onClick={() => setRulesOpen(true)}>
@@ -125,7 +126,7 @@ function App() {
         <div className="strip">
           <div className="bar chips-row">
             <div className="chips">
-              <span className={desk?.paused ? "engine held" : "engine"}><span className="dot" />{offline ? "ENGINE UNSET" : desk?.paused ? "ENGINE HELD" : "ENGINE FEED"}</span>
+              <span className={desk?.paused || stale ? "engine held" : "engine"}><span className="dot" />{offline ? "ENGINE UNSET" : stale ? "ENGINE STALE" : desk?.paused ? "ENGINE HELD" : "ENGINE FEED"}</span>
               <span className="readonly">READ ONLY</span>
               {offline ? null : <span className="quiet">{latestRun ? `${latestRun.mode} · ${latestRun.status}` : "NO RUN"}</span>}
             </div>

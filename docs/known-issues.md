@@ -1,6 +1,7 @@
 # Known issues
 
-- GitHub Actions can fail in about two seconds with no runner steps because of the account billing lock. That is not a test failure. Local ruff, mypy, pytest, and the frontend checks are the gate for this pull request.
+- GitHub Actions can fail in about two seconds with no runner steps because of the account billing lock. That is not a test failure. Local ruff, mypy, pytest, and the frontend checks are the gate until a runner is available.
+- This audit does not deploy. Fly has no release workflow in the repo, and the current Fly revision was not read.
 - NVIDIA remains the primary route in config, and the fallback path is covered by tests. A live NVIDIA call is still unverified until `NVIDIA_API_KEY` is present outside this repo.
 - Paper performance is in R from stored outcomes. There is no persisted cash balance, so the desk does not show an account equity in currency.
 - Unrealised R exists only for an open paper fill that has both a stored entry and a stored candle. Partial realised R exists only for an open `TP1_HIT` whose exit legs store a price and a share. Otherwise those fields are null.

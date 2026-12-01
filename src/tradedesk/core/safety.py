@@ -29,6 +29,10 @@ def production_errors(settings: Settings) -> list[str]:
         errors.append("OPENROUTER_API_KEY is required in production")
     if not settings.admin_api_token:
         errors.append("ADMIN_API_TOKEN is required in production")
+    if not settings.database_url or settings.database_url.startswith("sqlite"):
+        errors.append("DATABASE_URL must be a non-sqlite database in production")
+    if not settings.redis_url:
+        errors.append("REDIS_URL is required in production")
     return errors
 
 

@@ -7,8 +7,8 @@ Set these in the process environment or the host secret store. Do not commit val
 | `APP_ENV` | `local` allows the dev admin token and local CORS origins. `production` refuses `StubAgent` on the worker and drops localhost CORS origins. |
 | `LOG_LEVEL` | Structlog level. Secret-like keys are redacted. |
 | `CONFIG_DIR` | Directory of the YAML bundle. Defaults to `./config`. |
-| `DATABASE_URL` | SQLAlchemy URL. Local default is a sqlite file. |
-| `REDIS_URL` | Arq queue. |
+| `DATABASE_URL` | SQLAlchemy URL. Local default is a sqlite file. Alembic uses this when it is set. Production must use a non-sqlite database. |
+| `REDIS_URL` | Arq queue. Required in production. |
 | `ADMIN_API_TOKEN` | Bearer token for `/admin/*`, `/metrics`, and the desk socket. Required on the production worker. Never put it in the socket URL. |
 | `NVIDIA_API_KEY` | Primary model provider. Required on the production worker. |
 | `OPENROUTER_API_KEY` | Fallback model provider. Required on the production worker. |
