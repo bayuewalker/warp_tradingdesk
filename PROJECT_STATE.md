@@ -1,0 +1,63 @@
+# PROJECT_STATE — W.A.R.P Trading Desk
+
+Last updated: 2026-12-01 (WIB) · Source of truth: Blueprint v1.0 (ADR-001) · MVP: signals only (ADR-005)
+
+## Phase
+**M0 Foundation** (PR-001 … PR-004). Legacy frozen at tag `legacy-v0` → `9fd79a1`.
+
+## PR status (Blueprint §14)
+
+| PR | Milestone | Title | Status |
+| --- | --- | --- | --- |
+| PR-001 | M0 | Repo audit / docs / ADRs | In review |
+| PR-002 | M0 | Monorepo scaffold | Planned |
+| PR-003 | M0 | CI / lint / type / test | Planned |
+| PR-004 | M0 | Canonical contracts + lifecycle | Planned |
+| PR-005 | M1 | DB migrations / RLS | Not started |
+| PR-006 | M1 | Postgres job queue (ADR-003, replaces Redis queue) | Not started |
+| PR-007 | M1 | API / auth / health | Not started |
+| PR-008 | M1 | Fly process groups | Not started |
+| PR-009 | M2 | Symbol registry | Not started |
+| PR-010 | M2 | Market data adapter (vendor decision pending) | Not started |
+| PR-011 | M2 | TradingView webhook + public scanner (ADR-002) | Not started |
+| PR-012 | M2 | Screening rules | Not started |
+| PR-013 | M3 | Provider abstraction | Not started |
+| PR-014 | M3 | NVIDIA adapter (ids pending, ADR-006) | Not started |
+| PR-015 | M3 | OpenRouter fallback | Not started |
+| PR-016 | M3 | Agents | Not started |
+| PR-017 | M3 | Durable graph | Not started |
+| PR-018 | M4 | Risk engine | Not started |
+| PR-019 | M4 | Signal lifecycle (persistence) | Not started |
+| PR-020 | M4 | Paper order / fills | **Deferred to phase 2** (ADR-005) |
+| PR-021 | M4 | Ledger / analytics | **Deferred to phase 2** (signal analytics only in MVP) |
+| PR-022 | M5 | Dashboard shell | Not started |
+| PR-023 | M5 | Screener / agent room | Not started |
+| PR-024 | M5 | Paper desk | **Re-scoped**: signal desk, no paper (ADR-005) |
+| PR-025 | M5 | Telegram / outbox | Not started |
+| PR-026 | M5 | Monitoring | Not started |
+| PR-027 | M6 | Security hardening | Not started |
+| PR-028 | M6 | Failure injection | Not started |
+| PR-029 | M6 | Soak (72 h) | Not started |
+| PR-030 | M6 | Production runbook | Not started |
+
+## Decisions (ADRs)
+- ADR-001 Blueprint v1.0 is the source of truth; legacy frozen at `legacy-v0`.
+- ADR-002 TradingView public scanner exception + Binance public crypto fallback.
+- ADR-003 Postgres job queue + advisory-lock scheduler; no Redis.
+- ADR-004 Reference repos are patterns only.
+- ADR-005 Signals-only MVP; no execution (live or paper); paper engine deferred to phase 2.
+- ADR-006 NVIDIA primary → OpenRouter fallback; model ids pending verification.
+
+## Known limitations
+- GitHub Actions is billing-locked. All gates run locally, and results are pasted into PR bodies.
+- No XAU/FX candle vendor has been chosen (§17). XAU/FX signals cannot be priced until one is chosen.
+- No verified model ids or NVIDIA endpoint (ADR-006).
+- Supabase project `WARP_TDesk` exists, but no `DATABASE_URL` is provisioned yet.
+
+## Open questions for boss
+1. XAU/FX market-data vendor (and key).
+2. Approved model ids for NVIDIA and OpenRouter, plus fresh (rotated) keys.
+3. Minimum R:R for the Risk Engine: blueprint 1:2 vs legacy 1.5R.
+4. Supabase `DATABASE_URL` (session pooler) for M1.
+5. Telegram bot token + `TELEGRAM_ALLOWED_CHAT_IDS`.
+6. What to do with legacy PRs #9 and #10 (superseded; left open).
