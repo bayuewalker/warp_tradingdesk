@@ -3,7 +3,7 @@
 Last updated: 2026-12-01 (WIB) · Source of truth: Blueprint v1.0 (ADR-001) · MVP: signals only (ADR-005)
 
 ## Phase
-**M5 Dashboard** (PR-022…026, realtime SSE). M2–M4 signal pipeline live (PR-009…019 + PR-025, #19, Fly v10, ADR-009). M1 complete (PR-005…008, Fly v9). M0 complete (PR-001…004 merged; deployed to Fly `warp-tradingdesk` v1).
+**M5 Dashboard live** (PR-022…026 merged #20/#21, Fly v12, realtime SSE). Next: M6 (PR-027 auth, PR-028 failure injection, soak). M2–M4 signal pipeline live (PR-009…019 + PR-025, #19, Fly v10, ADR-009). M1 complete (PR-005…008, Fly v9). M0 complete (PR-001…004 merged; deployed to Fly `warp-tradingdesk` v1).
 Legacy frozen at tag `legacy-v0` → `9fd79a1`.
 
 ## PR status (Blueprint §14)
@@ -31,11 +31,11 @@ Legacy frozen at tag `legacy-v0` → `9fd79a1`.
 | PR-019 | M4 | Signal lifecycle (persistence) | Merged (#19, 67633fd); Fly v10 |
 | PR-020 | M4 | Paper order / fills | **Deferred to phase 2** (ADR-005) |
 | PR-021 | M4 | Ledger / analytics | **Deferred to phase 2** (signal analytics only in MVP) |
-| PR-022 | M5 | Dashboard shell | In review (M5 dashboard PR, consolidated) |
-| PR-023 | M5 | Screener / agent room | In review (M5 dashboard PR, consolidated) |
-| PR-024 | M5 | Paper desk | **Re-scoped**: signal desk in review (M5 dashboard PR); paper view phase-2 placeholder (ADR-005) |
+| PR-022 | M5 | Dashboard shell | Merged (#20 3e97128, #21 e2a80f9); Fly v12 |
+| PR-023 | M5 | Screener / agent room | Merged (#20 3e97128, #21 e2a80f9); Fly v12 |
+| PR-024 | M5 | Paper desk | **Re-scoped**: signal desk merged (#20, #21; Fly v12); paper view phase-2 placeholder (ADR-005) |
 | PR-025 | M5 | Telegram / outbox | Merged (#19, 67633fd); Fly v10 |
-| PR-026 | M5 | Monitoring | In review (M5 dashboard PR, consolidated) |
+| PR-026 | M5 | Monitoring | Merged (#20 3e97128, #21 e2a80f9); Fly v12 |
 | PR-027 | M6 | Security hardening | Not started |
 | PR-028 | M6 | Failure injection | Not started |
 | PR-029 | M6 | Soak (72 h) | Not started |
