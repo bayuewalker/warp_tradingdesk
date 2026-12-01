@@ -35,3 +35,9 @@ def test_create_app_refuses_when_flag_enabled() -> None:
 
     with pytest.raises(ExecutionRefusedError):
         create_app(Settings(LIVE_EXECUTION_ENABLED=True))
+
+
+def test_model_ids_unverified_until_real_values() -> None:
+    assert Settings().model_ids_verified is False
+    placeholders = Settings(NVIDIA_MODEL_DEFAULT="<APPROVED_MODEL_ID>", OPENROUTER_MODEL_DEFAULT="<APPROVED_MODEL_ID>")
+    assert placeholders.model_ids_verified is False

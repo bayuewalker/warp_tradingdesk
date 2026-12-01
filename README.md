@@ -27,7 +27,7 @@ fly.toml           app warp-tradingdesk (sin); M0 runs the `api` group only
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest                                    # backend tests
+make check                                # every gate: secret scan, ruff, mypy --strict, pytest+cov, eslint, tsc, vitest, build
 python -m warp.entrypoints.web            # http://localhost:8080/healthz
 cd frontend && npm ci && npm run build    # dashboard shell
 ```

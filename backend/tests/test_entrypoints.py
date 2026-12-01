@@ -39,8 +39,23 @@ def test_logging_redacts_secret_fields() -> None:
 
 
 def test_all_subpackages_have_docstrings() -> None:
-    names = ["api", "core", "contracts", "market", "orchestration", "agents", "providers", "risk", "signals",
-             "delivery", "queue", "scheduler", "monitor", "db"]
+    names = [
+        "api",
+        "core",
+        "contracts",
+        "market",
+        "orchestration",
+        "agents",
+        "providers",
+        "risk",
+        "signals",
+        "delivery",
+        "queue",
+        "scheduler",
+        "monitor",
+        "db",
+    ]
     for name in names:
         mod = importlib.import_module(f"warp.{name}")
-        assert mod.__doc__ and mod.__doc__.strip(), name
+        assert mod.__doc__, name
+        assert mod.__doc__.strip(), name
