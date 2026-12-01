@@ -27,7 +27,7 @@ export function Monitor({ c }: { c: Ctx }) {
               </td>
               <td className="mu">
                 {ROLES[p.group] ?? "—"}
-                {p.leader === true ? " · leader held" : p.leader === false ? " · NO LEADER" : ""}
+                {p.group === "scheduler" ? (p.leader ? " · leader held" : " · NO LEADER") : ""}
               </td>
               <td>
                 <Badge c={p.alive ? "ok" : "locked"}>{p.alive ? "RUNNING" : "DOWN"}</Badge>

@@ -169,12 +169,16 @@ export function App() {
         </div>
         <div className="foot-group">
           <span>KILL SWITCH {killOn ? <b className="dn">ARMED</b> : "off"}</span>
-          <span className={`conn ${conn}`} data-testid="conn-state">
+          <span className={`conn ${conn}`} data-testid="conn-state" title="Realtime connection (SSE, polling fallback)">
             <span className="dot pulse" />
             {CONN_LABEL[conn]}
           </span>
-          <span data-testid="last-updated">UPDATED {desk ? `${new Date(desk.generated_at).toISOString().substring(11, 19)} UTC` : "—"}</span>
-          <span style={{ color: "var(--amber)" }}>{MODE_LABEL}</span>
+          <span data-testid="last-updated" title="Last snapshot from the API (UTC)">
+            {desk ? new Date(desk.generated_at).toISOString().substring(11, 19) : "—"}
+          </span>
+          <span className="foot-mode" style={{ color: "var(--amber)" }}>
+            {MODE_LABEL}
+          </span>
         </div>
       </footer>
       <div id="toast" className={toastMsg ? "on" : ""} role="status" aria-live="polite">

@@ -6,6 +6,17 @@ export type ConnState = "connecting" | "live" | "polling" | "offline";
 export const POLL_MS = 15_000; // fallback cadence when the SSE stream is down
 export const SAFETY_POLL_MS = 60_000; // refetch even when live, in case a NOTIFY was missed
 const MIN_REFETCH_GAP_MS = 750;
+// Heartbeat-only changes arrive every few seconds; they only move "Ns ago" ages, so refetch them at most this often.
+export const HEARTBEAT_REFETCH_MS = 15_000;
+
+export function isHeartbeatOnly(data: unknown): boolean {
+  try {
+    const tables = (JSON.parse(String(data)) as { tables?: string[] }).tables ?? [];
+    return tables.length > 0 && tables.every((t) => t === "heartbeats");
+  } catch {
+    return false;
+  }
+}
 
 export async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, init);
@@ -51,7 +62,9 @@ export function useDesk() {
         setConn("live");
         void load();
       });
-      es.addEventListener("change", () => {
+      es.addEventListener("change", (ev?: Event) => {
+        const data = ev && "data" in ev ? (ev as MessageEvent).data : undefined;
+        if (isHeartbeatOnly(data) && Date.now() - last.current < HEARTBEAT_REFETCH_MS) return;
         last.current = 0;
         void load();
       });
