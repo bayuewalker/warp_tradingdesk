@@ -13,6 +13,38 @@ interface Health {
 
 type HealthState = { kind: "loading" } | { kind: "ok"; data: Health } | { kind: "down"; reason: string };
 
+interface Readiness {
+  status: string;
+  database: { status: string; schema_version?: number; latency_ms?: number };
+}
+
+function useReadiness(): Readiness | null {
+  const [state, setState] = useState<Readiness | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    // /readyz answers 503 with a JSON body when not ready; both are real states worth showing.
+    fetch("/readyz", { headers: { Accept: "application/json" } })
+      .then(async (res) => (await res.json()) as Readiness)
+      .then((data) => {
+        if (!cancelled) setState(data);
+      })
+      .catch(() => {
+        if (!cancelled) setState({ status: "unreachable", database: { status: "unknown" } });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return state;
+}
+
+function describeDb(r: Readiness | null): string {
+  if (r === null) return "checking…";
+  const db = r.database;
+  if (db.status !== "ok") return db.status.replace("_", " ");
+  return `ok · schema v${db.schema_version ?? "?"} · ${db.latency_ms ?? "?"} ms`;
+}
+
 function useHealth(): HealthState {
   const [state, setState] = useState<HealthState>({ kind: "loading" });
   useEffect(() => {
@@ -36,6 +68,7 @@ function useHealth(): HealthState {
 export function App() {
   const [active, setActive] = useState(VIEWS[0].id);
   const health = useHealth();
+  const readiness = useReadiness();
   const view = VIEWS.find((v) => v.id === active) ?? VIEWS[0];
 
   return (
@@ -101,7 +134,9 @@ export function App() {
                 <dt>execution</dt>
                 <dd>{health.data.execution}</dd>
                 <dt>database</dt>
-                <dd>{health.data.database_configured ? "configured" : "not configured"}</dd>
+                <dd data-testid="db-status">
+                  {health.data.database_configured ? describeDb(readiness) : "not configured"}
+                </dd>
               </dl>
             )}
           </section>
