@@ -1,0 +1,117 @@
+import { useEffect, useState } from "react";
+import { VIEWS } from "./views";
+
+export const MODE_LABEL = "SIGNALS ONLY · NO EXECUTION";
+
+interface Health {
+  status: string;
+  version: string;
+  mode: string;
+  execution: string;
+  database_configured: boolean;
+}
+
+type HealthState = { kind: "loading" } | { kind: "ok"; data: Health } | { kind: "down"; reason: string };
+
+function useHealth(): HealthState {
+  const [state, setState] = useState<HealthState>({ kind: "loading" });
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/healthz", { headers: { Accept: "application/json" } })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = (await res.json()) as Health;
+        if (!cancelled) setState({ kind: "ok", data });
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setState({ kind: "down", reason: err instanceof Error ? err.message : "unreachable" });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return state;
+}
+
+export function App() {
+  const [active, setActive] = useState(VIEWS[0].id);
+  const health = useHealth();
+  const view = VIEWS.find((v) => v.id === active) ?? VIEWS[0];
+
+  return (
+    <>
+      <header className="topbar">
+        <div className="topbar-inner">
+          <div className="brand">
+            <div className="brand-mark">W</div>
+            <div>
+              <div className="brand-title">
+                W.A.R.P <span>TRADING DESK</span>
+              </div>
+              <div className="brand-sub">AUTONOMOUS INTELLIGENCE · BLUEPRINT v1.0</div>
+            </div>
+          </div>
+          <div className="status-cluster">
+            <span className="badge signals" data-testid="mode-label">
+              <span className="dot" />
+              {MODE_LABEL}
+            </span>
+            <span className="badge locked">LIVE EXECUTION DISABLED</span>
+          </div>
+        </div>
+      </header>
+
+      <div className="nav-wrap">
+        <nav aria-label="Primary views">
+          {VIEWS.map((v) => (
+            <button key={v.id} className={v.id === active ? "on" : ""} onClick={() => setActive(v.id)} type="button">
+              {v.label}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      <main className="wrap">
+        <div className="grid two-grid">
+          <section className="card">
+            <div className="card-hd">
+              <h3>{view.label}</h3>
+              <small>{view.milestone}</small>
+            </div>
+            <p className="empty">
+              {view.purpose} Not connected yet — this view arrives in {view.milestone}. No data is shown until the
+              backend provides it.
+            </p>
+          </section>
+          <section className="card">
+            <div className="card-hd">
+              <h3>API Health</h3>
+              <small>/healthz</small>
+            </div>
+            {health.kind === "loading" && <p className="empty">Checking…</p>}
+            {health.kind === "down" && <p className="empty">API unreachable ({health.reason}).</p>}
+            {health.kind === "ok" && (
+              <dl className="kv">
+                <dt>status</dt>
+                <dd>{health.data.status}</dd>
+                <dt>version</dt>
+                <dd>{health.data.version}</dd>
+                <dt>mode</dt>
+                <dd>{health.data.mode}</dd>
+                <dt>execution</dt>
+                <dd>{health.data.execution}</dd>
+                <dt>database</dt>
+                <dd>{health.data.database_configured ? "configured" : "not configured"}</dd>
+              </dl>
+            )}
+          </section>
+        </div>
+      </main>
+
+      <footer className="foot">
+        <span>W.A.R.P · M0 foundation</span>
+        <span>{MODE_LABEL}</span>
+      </footer>
+    </>
+  );
+}

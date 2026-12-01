@@ -1,61 +1,28 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "tradedesk"
+name = "warp"
 version = "0.1.0"
-description = "Warp Trading Desk: screener, multi-agent signals, and a read-only desk. No order placement."
-readme = "README.md"
+description = "W.A.R.P Autonomous Trading Intelligence: signals-only MVP (Blueprint v1.0)"
 requires-python = ">=3.12"
 dependencies = [
-    "aiogram>=3.13",
-    "alembic>=1.14",
-    "arq>=0.26",
-    "fastapi>=0.115",
-    "httpx>=0.27",
-    "numpy>=2.0",
-    "psycopg[binary]>=3.2",
-    "pydantic>=2.9",
-    "pydantic-settings>=2.6",
-    "pyyaml>=6.0",
-    "sqlalchemy>=2.0",
-    "structlog>=24.4",
-    "uvicorn[standard]>=0.32",
+  "fastapi>=0.115,<1",
+  "uvicorn>=0.30,<1",
+  "pydantic>=2.8,<3",
+  "pydantic-settings>=2.4,<3",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "mypy>=1.13",
-    "pytest>=8.3",
-    "ruff>=0.8",
+  "pytest>=8",
+  "httpx>=0.27",
 ]
 
-[project.scripts]
-tradedesk = "tradedesk.cli:main"
-
 [tool.setuptools.packages.find]
-where = ["src"]
-
-[tool.ruff]
-line-length = 180
-target-version = "py312"
-src = ["src", "tests"]
-
-[tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
-ignore = ["B008"]
+where = ["backend"]
+include = ["warp*"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-addopts = "-q"
-
-[tool.mypy]
-python_version = "3.12"
-packages = ["tradedesk"]
-mypy_path = "src"
-disallow_untyped_defs = true
-warn_return_any = true
-no_implicit_optional = true
-ignore_missing_imports = true
-warn_unused_ignores = false
+testpaths = ["backend/tests"]
