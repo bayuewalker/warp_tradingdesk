@@ -25,6 +25,7 @@ TABLES = {
     "audit_log",
     "heartbeats",
     "system_controls",
+    "jobs",
 }
 VIEWER_TABLES = {
     "candidate_events",
@@ -273,7 +274,7 @@ def test_desk_viewer_can_read_but_not_write(db: Conn) -> None:
         db.execute("update system_controls set enabled = true")
 
 
-@pytest.mark.parametrize("table", ["agent_runs", "audit_log", "warp_schema_migrations"])
+@pytest.mark.parametrize("table", ["agent_runs", "audit_log", "warp_schema_migrations", "jobs"])
 def test_internal_tables_hidden_from_viewers(db: Conn, table: str) -> None:
     _as(db, "authenticated", {"sub": "u1", "app_metadata": {"warp_role": "admin"}})
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
