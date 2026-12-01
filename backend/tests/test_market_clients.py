@@ -253,3 +253,19 @@ def test_pipeline_job_cadence() -> None:
     assert b.idempotency_key.startswith("screen:")
     assert pipeline_jobs(t + timedelta(seconds=20))[1].idempotency_key == b.idempotency_key
     assert pipeline_jobs(t + timedelta(minutes=15))[1].idempotency_key != b.idempotency_key
+
+
+def test_logging_scrubs_telegram_token_and_quiets_http_clients() -> None:
+    import logging
+
+    from warp.core.logging import JsonFormatter, configure_logging
+
+    secret = "AA" + "x" * 30
+    rec = logging.LogRecord(
+        "httpx", logging.INFO, "", 0, "POST https://api.telegram.org/bot123:%s/sendMessage", (secret,), None
+    )
+    out = JsonFormatter().format(rec)
+    assert secret not in out
+    assert "/bot[REDACTED]/sendMessage" in out
+    configure_logging("INFO")
+    assert logging.getLogger("httpx").level == logging.WARNING
