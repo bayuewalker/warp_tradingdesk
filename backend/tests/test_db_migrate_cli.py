@@ -4,7 +4,7 @@ import pytest
 
 from warp.core.settings import get_settings
 from warp.db import migrate
-from warp.db.connection import DatabaseNotConfiguredError, connect, connect_kwargs, dsn
+from warp.db.connection import DatabaseNotConfiguredError, connect, connect_kwargs, dsn, tls_kwargs
 
 
 def test_skips_without_database() -> None:
@@ -41,3 +41,17 @@ def test_cli_applies_and_checks(pg_cluster: str, monkeypatch: pytest.MonkeyPatch
     assert migrate.main(["--check"]) == 0
     with connect(get_settings(), "test") as conn:
         assert set(migrate.applied_versions(conn)) == {m.version for m in migrate.discover()}
+
+
+@pytest.mark.parametrize(
+    ("conninfo", "expected"),
+    [
+        ("postgresql://u:p@aws-0-x.pooler.supabase.com:5432/postgres", {"sslmode": "require"}),
+        ("postgresql://u:p@db.example.com/postgres?sslmode=verify-full", {}),
+        ("host=/tmp/sock dbname=x", {}),
+        ("postgresql://u@localhost/x", {}),
+        ("dbname=x", {}),
+    ],
+)
+def test_tls_required_for_network_hosts(conninfo: str, expected: dict[str, str]) -> None:
+    assert tls_kwargs(conninfo) == expected

@@ -1,6 +1,7 @@
 # W.A.R.P on Fly.io (Blueprint §11). One image; process groups are entrypoints of it.
-# M0 deploys only the `api` group (health + dashboard shell). It boots with no database and no Redis (ADR-003).
-# Secrets (DATABASE_URL, NVIDIA_API_KEY, OPENROUTER_API_KEY, TELEGRAM_BOT_TOKEN, TRADINGVIEW_WEBHOOK_SECRET)
+# Only the `api` group runs (health, readiness, admin API, dashboard shell). No Redis (ADR-003).
+# DATABASE_URL must be the Supabase *session* pooler (port 5432): advisory locks need a session.
+# Secrets (DATABASE_URL, ADMIN_API_TOKEN, NVIDIA_API_KEY, OPENROUTER_API_KEY, TELEGRAM_BOT_TOKEN, TRADINGVIEW_WEBHOOK_SECRET)
 # are set only with `fly secrets set`, never in this file.
 
 app = "warp-tradingdesk"
@@ -8,6 +9,10 @@ primary_region = "sin"
 
 [build]
   dockerfile = "Dockerfile"
+
+[deploy]
+  # Single controlled migration runner (§11, ADR-007). No-op when DATABASE_URL is unset or nothing is pending.
+  release_command = "python -m warp.db.migrate"
 
 [env]
   APP_ENV = "production"

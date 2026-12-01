@@ -39,6 +39,32 @@ describe("App shell", () => {
     expect(screen.getByText("not configured")).toBeInTheDocument();
   });
 
+  it("shows the real database round-trip from /readyz", async () => {
+    const health = { status: "ok", version: "0.1.0", mode: "SIGNALS_ONLY", execution: "DISABLED", database_configured: true };
+    const ready = { status: "ready", database: { status: "ok", schema_version: 2, latency_ms: 12.5 } };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        Promise.resolve(new Response(JSON.stringify(url === "/readyz" ? ready : health), { status: 200 })),
+      ),
+    );
+    render(<App />);
+    expect(await screen.findByText("ok · schema v2 · 12.5 ms")).toBeInTheDocument();
+  });
+
+  it("shows a not-ready database state honestly", async () => {
+    const health = { status: "ok", version: "0.1.0", mode: "SIGNALS_ONLY", execution: "DISABLED", database_configured: true };
+    const ready = { status: "not_ready", database: { status: "schema_behind" } };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        Promise.resolve(new Response(JSON.stringify(url === "/readyz" ? ready : health), { status: url === "/readyz" ? 503 : 200 })),
+      ),
+    );
+    render(<App />);
+    expect(await screen.findByText("schema behind")).toBeInTheDocument();
+  });
+
   it("shows unreachable instead of fake data when the API is down", async () => {
     stubFetch(() => Promise.resolve(new Response("", { status: 503 })));
     render(<App />);

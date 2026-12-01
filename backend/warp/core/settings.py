@@ -5,10 +5,11 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PLACEHOLDER_PREFIX = "<"
+ADMIN_TOKEN_MIN_LEN = 32
 
 
 class Settings(BaseSettings):
@@ -44,6 +45,9 @@ class Settings(BaseSettings):
     MT5_EXECUTION_ENABLED: bool = False
     THREECOMMAS_EXECUTION_ENABLED: bool = False
 
+    # Bearer token for /api/v1/admin/* (§12 least privilege). Admin routes are disabled (503) while unset.
+    ADMIN_API_TOKEN: SecretStr | None = None
+
     # Non-secret: directory holding the built dashboard shell, served by the api when present.
     FRONTEND_DIST_DIR: str | None = None
 
@@ -52,6 +56,17 @@ class Settings(BaseSettings):
         """False until both default model ids are set to non-placeholder values (ADR-006)."""
         ids = (self.NVIDIA_MODEL_DEFAULT, self.OPENROUTER_MODEL_DEFAULT)
         return all(i is not None and i.strip() != "" and not i.startswith(PLACEHOLDER_PREFIX) for i in ids)
+
+    @field_validator("ADMIN_API_TOKEN")
+    @classmethod
+    def _admin_token_strength(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and len(value.get_secret_value()) < ADMIN_TOKEN_MIN_LEN:
+            raise ValueError(f"ADMIN_API_TOKEN must be at least {ADMIN_TOKEN_MIN_LEN} characters")
+        return value
+
+    @property
+    def admin_enabled(self) -> bool:
+        return self.ADMIN_API_TOKEN is not None
 
     @property
     def database_configured(self) -> bool:

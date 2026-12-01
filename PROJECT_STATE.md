@@ -15,8 +15,8 @@ Legacy frozen at tag `legacy-v0` → `9fd79a1`.
 | PR-003 | M0 | CI / lint / type / test | Merged (#13, ff74e65) |
 | PR-004 | M0 | Canonical contracts + lifecycle | Merged (#14, beb5e6d) |
 | PR-005 | M1 | DB migrations / RLS | Merged (#15, 9ffb16b); applied to Supabase |
-| PR-006 | M1 | Postgres job queue (ADR-003, replaces Redis queue) | In review |
-| PR-007 | M1 | API / auth / health | Not started |
+| PR-006 | M1 | Postgres job queue (ADR-003, replaces Redis queue) | Merged (#16, fecb6e3); applied to Supabase |
+| PR-007 | M1 | API / auth / health | In review |
 | PR-008 | M1 | Fly process groups | Not started |
 | PR-009 | M2 | Symbol registry | Not started |
 | PR-010 | M2 | Market data adapter (vendor decision pending) | Not started |
@@ -54,12 +54,12 @@ Legacy frozen at tag `legacy-v0` → `9fd79a1`.
 - GitHub Actions is billing-locked. All gates run locally, and results are pasted into PR bodies.
 - No XAU/FX candle vendor has been chosen (§17). XAU/FX signals cannot be priced until one is chosen.
 - No verified model ids or NVIDIA endpoint (ADR-006).
-- Supabase project `WARP_TDesk` exists, but no `DATABASE_URL` is provisioned yet.
+- Supabase `WARP_TDesk` (ap-south-1) vs Fly `sin`: cross-region DB latency.
+- Admin auth is a single shared bearer token with an in-process failure limiter (one api machine).
 
 ## Open questions for boss
 1. XAU/FX market-data vendor (and key).
 2. Approved model ids for NVIDIA and OpenRouter, plus fresh (rotated) keys.
 3. Minimum R:R for the Risk Engine: blueprint 1:2 vs legacy 1.5R.
-4. Supabase `DATABASE_URL` (session pooler) for M1.
-5. Telegram bot token + `TELEGRAM_ALLOWED_CHAT_IDS`.
-6. What to do with legacy PRs #9 and #10 (superseded; left open).
+4. `ADMIN_API_TOKEN` (Fly secret) to enable the admin API.
+5. What to do with legacy PRs #9 and #10 (superseded; left open).

@@ -5,5 +5,7 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   base: "/",
   plugins: [react()],
-  server: { proxy: { "/healthz": "http://localhost:8080" } },
+  server: {
+    proxy: { "/healthz": "http://localhost:8080", "/readyz": "http://localhost:8080", "/api": "http://localhost:8080" },
+  },
 });

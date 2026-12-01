@@ -67,3 +67,16 @@ Append-only. Newest entries at the bottom. Times are WIB (UTC+7).
 - `warp.scheduler.leader.LeaderLock`: a single leader via a session advisory lock (needs the session pooler on port
   5432 or a direct connection).
 - No Redis or Arq (ADR-003). The forbidden-import guard is unchanged.
+- PR-006 merged as #16 (`fecb6e3`). `0002_job_queue` was applied to Supabase and verified (jobs RLS on, 0 policies,
+  0 anon/authenticated grants). Fly release v6.
+
+## 2026-12-01 — PR-007 API, auth and health
+- `/readyz` performs a real DB round-trip through a psycopg pool: server time plus applied vs expected schema version.
+  It returns 503 when the DB is unconfigured, unreachable, or behind. `/healthz` stays liveness-only for the Fly check.
+- `/api/v1/status` is public and non-sensitive.
+- Admin routes (`/api/v1/admin/{queue,kill-switch,audit}`) use a bearer `ADMIN_API_TOKEN` (at least 32 chars,
+  constant-time compare) and a per-client failure limiter (10 per 60 s, then 429).
+- The kill-switch change and its audit-log row are written in one transaction.
+- Security headers and `X-Request-ID` added. TLS is required for network DB hosts. Fly `release_command` runs the
+  migration runner.
+- The dashboard Health card shows the real `/readyz` DB status.
