@@ -30,3 +30,14 @@ Append-only. Newest entries at the bottom. Times are WIB (UTC+7).
 - `backend/scripts/secret_scan.py` scans git-tracked files and never prints matches; tests use runtime-built samples.
 - `test_forbidden_imports.py`: AST scan of every `warp` module + dependency list + no execution package.
 - Local: `make check` → ALL GATES PASSED (74 backend tests, 96.47% coverage; 5 frontend tests).
+
+## 2026-12-01 — PR-004 canonical contracts and lifecycle
+- PR-003 merged as #13 (`ff74e65`).
+- `backend/warp/contracts/`: `CandidateEvent`, `AgentResult` (+ `ProviderCall` metadata), `TradeProposal`
+  (backend `risk_reward()`; any model-supplied R:R field is rejected), `RiskCheckInput`/`RiskDecision` with
+  `RiskReasonCode` (shape only), `TelegramSignalMessage` (R:R and confidence label re-verified), `JobEnvelope`
+  (ADR-003), and `SignalEvent`.
+- `lifecycle.py`: a pure §6 transition function restricted by ADR-005. ACTIVE/CLOSED are deferred and unreachable.
+  Every one of the 64 state pairs is tested.
+- JSON Schemas generated into `contracts/` (`schema_version` 1.0). A snapshot test fails on drift.
+- Local: `make check` → ALL GATES PASSED (261 backend tests, 99% coverage; 5 frontend tests).

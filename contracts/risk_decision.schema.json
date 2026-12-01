@@ -1,0 +1,181 @@
+{
+  "$defs": {
+    "RiskCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "observed": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Observed"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        },
+        "reason_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RiskReasonCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Threshold"
+        }
+      },
+      "required": [
+        "name",
+        "passed"
+      ],
+      "title": "RiskCheck",
+      "type": "object"
+    },
+    "RiskReasonCode": {
+      "enum": [
+        "INVALID_GEOMETRY",
+        "RR_BELOW_MIN",
+        "STOP_TOO_TIGHT",
+        "STOP_TOO_WIDE",
+        "TARGET_TOO_FAR",
+        "SPREAD_TOO_WIDE",
+        "STALE_DATA",
+        "MISSING_DATA",
+        "SESSION_CLOSED",
+        "NEWS_BLACKOUT",
+        "MAX_ACTIVE_SIGNALS",
+        "MAX_DAILY_SIGNALS",
+        "CORRELATION_LIMIT",
+        "COOLDOWN_ACTIVE",
+        "LOW_MODEL_CONFIDENCE",
+        "AGENT_DISAGREEMENT",
+        "PROPOSAL_EXPIRED",
+        "KILL_SWITCH_ACTIVE",
+        "SCHEMA_INVALID"
+      ],
+      "title": "RiskReasonCode",
+      "type": "string"
+    },
+    "RiskVerdict": {
+      "enum": [
+        "APPROVED",
+        "REJECTED"
+      ],
+      "title": "RiskVerdict",
+      "type": "string"
+    }
+  },
+  "$id": "https://warp.local/contracts/risk_decision.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "checks": {
+      "items": {
+        "$ref": "#/$defs/RiskCheck"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Checks",
+      "type": "array"
+    },
+    "decided_at": {
+      "format": "date-time",
+      "title": "Decided At",
+      "type": "string"
+    },
+    "decision_id": {
+      "format": "uuid",
+      "title": "Decision Id",
+      "type": "string"
+    },
+    "policy_version": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Policy Version",
+      "type": "string"
+    },
+    "proposal_id": {
+      "format": "uuid",
+      "title": "Proposal Id",
+      "type": "string"
+    },
+    "reason_codes": {
+      "items": {
+        "$ref": "#/$defs/RiskReasonCode"
+      },
+      "maxItems": 19,
+      "title": "Reason Codes",
+      "type": "array"
+    },
+    "request_id": {
+      "format": "uuid",
+      "title": "Request Id",
+      "type": "string"
+    },
+    "risk_reward": {
+      "items": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "maxItems": 3,
+      "minItems": 1,
+      "title": "Risk Reward",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "verdict": {
+      "$ref": "#/$defs/RiskVerdict"
+    }
+  },
+  "required": [
+    "decision_id",
+    "request_id",
+    "proposal_id",
+    "policy_version",
+    "verdict",
+    "checks",
+    "risk_reward",
+    "decided_at"
+  ],
+  "title": "RiskDecision",
+  "type": "object",
+  "x-schema-version": "1.0"
+}
