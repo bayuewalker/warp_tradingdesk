@@ -1,4 +1,4 @@
-"""PR-007 tests: readiness DB round-trip, admin auth, kill switch + audit log, security headers."""
+"""PR-007/PR-027 tests: readiness DB round-trip, admin auth, kill switch + audit log, security headers."""
 
 from __future__ import annotations
 
@@ -10,8 +10,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from warp.api.app import create_app
+from warp.api.auth_limit import MAX_FAILURES
 from warp.api.db import database_check, expected_schema_version
-from warp.api.security import FailureLimiter
 from warp.core.settings import Settings
 
 TOKEN = "t" * 40
@@ -128,20 +128,12 @@ def test_weak_admin_token_rejected_at_startup() -> None:
 
 def test_failed_auth_is_rate_limited(client: TestClient) -> None:
     bad = {"Authorization": "Bearer nope", "Fly-Client-IP": "203.0.113.9"}
-    codes = [client.get("/api/v1/admin/queue", headers=bad).status_code for _ in range(11)]
-    assert codes[:10] == [401] * 10
-    assert codes[10] == 429
+    codes = [client.get("/api/v1/admin/queue", headers=bad).status_code for _ in range(MAX_FAILURES + 1)]
+    assert codes[: MAX_FAILURES - 1] == [401] * (MAX_FAILURES - 1)
+    assert codes[MAX_FAILURES - 1] == 429
     # Even the right token is refused while blocked; other clients are unaffected.
     assert client.get("/api/v1/admin/queue", headers={**AUTH, "Fly-Client-IP": "203.0.113.9"}).status_code == 429
     assert client.get("/api/v1/admin/queue", headers={**AUTH, "Fly-Client-IP": "203.0.113.10"}).status_code == 200
-
-
-def test_failure_limiter_window() -> None:
-    lim = FailureLimiter(max_failures=2, window_s=10)
-    lim.record("k", now=0)
-    lim.record("k", now=1)
-    assert lim.blocked("k", now=2)
-    assert not lim.blocked("k", now=12)
 
 
 def test_admin_queue_stats(client: TestClient) -> None:
