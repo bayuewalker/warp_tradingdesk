@@ -14,7 +14,6 @@ from fastapi.staticfiles import StaticFiles
 from warp import __version__
 from warp.api.db import database_check, make_pool
 from warp.api.routes import router
-from warp.api.security import FailureLimiter
 from warp.api.stream import ChangeHub, PgListener
 from warp.core.safety import assert_signals_only
 from warp.core.settings import Settings, get_settings
@@ -23,6 +22,18 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": (
+        "default-src 'self'; "
+        "connect-src 'self'; "
+        "img-src 'self' data:; "
+        "style-src 'self' 'unsafe-inline'; "
+        "script-src 'self'; "
+        "object-src 'none'; "
+        "base-uri 'self'; "
+        "frame-ancestors 'none'"
+    ),
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 }
 
 
@@ -53,7 +64,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.pool = pool
     app.state.hub = hub
-    app.state.auth_limiter = FailureLimiter()
 
     @app.middleware("http")
     async def headers(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
