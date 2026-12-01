@@ -1,0 +1,11 @@
+/* Additions on top of the prototype CSS: realtime connection state and phase-2 notices only. */
+.conn{display:inline-flex;align-items:center;gap:5px}
+.conn .dot{width:7px;height:7px}
+.conn.live{color:var(--green)}
+.conn.connecting{color:var(--amber)}
+.conn.polling{color:var(--amber)}
+.conn.offline{color:var(--red)}
+.phase2{opacity:.55}
+.empty{color:var(--muted);font-size:12px}
+.tg-bubble b{color:#fff}
+.tg-bubble code{color:#a5f3fc}

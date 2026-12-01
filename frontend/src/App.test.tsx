@@ -1,116 +1,139 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { App, MODE_LABEL, describeProcess } from "./App";
-import { VIEWS } from "./views";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { App, MODE_LABEL } from "./App";
+import { deskFixture } from "./test/fixture";
+import { telegramHtml } from "./views/Signals";
+
+type Handler = () => void;
+
+class FakeEventSource {
+  static last: FakeEventSource | null = null;
+  handlers: Record<string, Handler[]> = {};
+  onerror: Handler | null = null;
+  closed = false;
+  constructor(public url: string) {
+    FakeEventSource.last = this;
+  }
+  addEventListener(ev: string, h: Handler) {
+    (this.handlers[ev] ??= []).push(h);
+  }
+  emit(ev: string) {
+    this.handlers[ev]?.forEach((h) => h());
+  }
+  close() {
+    this.closed = true;
+  }
+}
+
+function okJson(body: unknown) {
+  return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+}
+
+beforeEach(() => {
+  vi.stubGlobal("EventSource", FakeEventSource);
+});
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  FakeEventSource.last = null;
 });
 
-function stubFetch(impl: () => Promise<Response>) {
-  vi.stubGlobal("fetch", vi.fn(impl));
-}
-
-describe("App shell", () => {
+describe("W.A.R.P dashboard", () => {
   it("always shows the signals-only label", () => {
-    stubFetch(() => Promise.reject(new Error("offline")));
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("offline"))));
     render(<App />);
     expect(screen.getByTestId("mode-label")).toHaveTextContent(MODE_LABEL);
     expect(MODE_LABEL).toBe("SIGNALS ONLY · NO EXECUTION");
   });
 
-  it("has no paper-trading view in the MVP", () => {
-    expect(VIEWS.map((v) => v.id)).not.toContain("paper");
+  it("shows an honest empty state, not fake numbers, when the API is down", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("offline"))));
+    render(<App />);
+    expect(await screen.findByText(/No data shown: offline/)).toBeInTheDocument();
+    expect(screen.getByTestId("conn-state")).toHaveTextContent("API OFFLINE");
+    expect(screen.getByTestId("last-updated")).toHaveTextContent("UPDATED —");
   });
 
-  it("switches views from the nav", () => {
-    stubFetch(() => Promise.reject(new Error("offline")));
+  it("renders the overview from /api/v1/desk", async () => {
+    const fetchMock = vi.fn(() => okJson(deskFixture()));
+    vi.stubGlobal("fetch", fetchMock);
     render(<App />);
+    expect(await screen.findByText("Published Today")).toBeInTheDocument();
+    expect(screen.getByText("0 / 6")).toBeInTheDocument();
+    expect(screen.getByText("0 approved / 3 decisions")).toBeInTheDocument();
+    expect(screen.getByText("NVIDIA NIM")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith("/api/v1/desk", undefined);
+  });
+
+  it("goes live on the SSE hello and refetches on change events", async () => {
+    const fetchMock = vi.fn(() => okJson(deskFixture()));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    await screen.findByText("Published Today");
+    const es = FakeEventSource.last;
+    expect(es?.url).toBe("/api/v1/stream");
+    await act(async () => es?.emit("hello"));
+    expect(screen.getByTestId("conn-state")).toHaveTextContent("LIVE · SSE");
+    const before = fetchMock.mock.calls.length;
+    await act(async () => es?.emit("change"));
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(before);
+  });
+
+  it("falls back to polling when the stream errors", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => okJson(deskFixture())));
+    render(<App />);
+    await screen.findByText("Published Today");
+    await act(async () => FakeEventSource.last?.onerror?.());
+    expect(screen.getByTestId("conn-state")).toHaveTextContent("POLLING 15s");
+  });
+
+  it("navigates all ten prototype views", async () => {
+    vi.stubGlobal("fetch", vi.fn((url: string) => (url.startsWith("/api/v1/desk") ? okJson(deskFixture()) : okJson({ candles: [], events: [], outbox: [], trace: [], decision: null, signal: deskFixture().signals[0] }))));
+    render(<App />);
+    await screen.findByText("Published Today");
+    const views: [string, string][] = [
+      ["Market Screener", "Canonical Market Universe & Watchlist"],
+      ["AI Agent Room", "Multi-Agent DAG Orchestration & Provider Routing"],
+      ["Trading Desk", "W.A.R.P AI Trading Floor · Live Operations"],
+      ["Signal Center", "Canonical Signal Registry"],
+      ["Paper Trading", "Open Paper Positions"],
+      ["Analytics", "Performance by Instrument"],
+      ["Risk Control", "Deterministic Server-Side Risk Policy"],
+      ["System Monitoring", "Fly.io Process Group Topology"],
+      ["Settings", "Provider & Notification Configuration"],
+    ];
+    for (const [nav, heading] of views) {
+      fireEvent.click(screen.getByRole("button", { name: nav }));
+      expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
+    }
+  });
+
+  it("keeps paper controls phase-2 and execution connectors disabled", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => okJson(deskFixture())));
+    render(<App />);
+    await screen.findByText("Published Today");
+    fireEvent.click(screen.getByRole("button", { name: "Paper Trading" }));
+    expect(screen.getByText("Paper engine disabled · signals only (ADR-005)")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.getByRole("button", { name: "Connect MT5 · Disabled" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Connect 3Commas · Disabled" })).toBeDisabled();
+    expect(screen.getByDisplayValue("nvidia/nemotron-3.5-lightning-30b-a3b")).toBeInTheDocument();
+  });
+
+  it("shows signal rows and risk rejections from the API", async () => {
+    vi.stubGlobal("fetch", vi.fn((url: string) => (url === "/api/v1/desk" ? okJson(deskFixture()) : okJson({ signal: deskFixture().signals[0], events: [], decision: { verdict: "REJECTED", reason_codes: ["RR_BELOW_MIN"], risk_reward: [0.78], policy_version: "v" }, outbox: [], trace: [] }))));
+    render(<App />);
+    await screen.findByText("Published Today");
     fireEvent.click(screen.getByRole("button", { name: "Signal Center" }));
-    expect(screen.getByRole("heading", { name: "Signal Center" })).toBeInTheDocument();
+    expect(await screen.findByText("BBBBBBBB")).toBeInTheDocument();
+    expect(await screen.findByText("RR_BELOW_MIN")).toBeInTheDocument();
+    expect(screen.getByText(/No Telegram message: signal rejected/)).toBeInTheDocument();
   });
 
-  it("renders real health data from /healthz", async () => {
-    const body = { status: "ok", version: "0.1.0", mode: "SIGNALS_ONLY", execution: "DISABLED", database_configured: false };
-    stubFetch(() => Promise.resolve(new Response(JSON.stringify(body), { status: 200 })));
-    render(<App />);
-    expect(await screen.findByText("SIGNALS_ONLY")).toBeInTheDocument();
-    expect(screen.getByText("not configured")).toBeInTheDocument();
-  });
-
-  it("shows the real database round-trip from /readyz", async () => {
-    const health = { status: "ok", version: "0.1.0", mode: "SIGNALS_ONLY", execution: "DISABLED", database_configured: true };
-    const ready = { status: "ready", database: { status: "ok", schema_version: 2, latency_ms: 12.5 } };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((url: string) =>
-        Promise.resolve(new Response(JSON.stringify(url === "/readyz" ? ready : health), { status: 200 })),
-      ),
+  it("only lets Telegram formatting tags through", () => {
+    expect(telegramHtml("<b>XAU</b> <script>x</script> &amp; <code>1</code>")).toBe(
+      "<b>XAU</b> &lt;script&gt;x&lt;/script&gt; &amp; <code>1</code>",
     );
-    render(<App />);
-    expect(await screen.findByText("ok · schema v2 · 12.5 ms")).toBeInTheDocument();
-  });
-
-  it("shows a not-ready database state honestly", async () => {
-    const health = { status: "ok", version: "0.1.0", mode: "SIGNALS_ONLY", execution: "DISABLED", database_configured: true };
-    const ready = { status: "not_ready", database: { status: "schema_behind" } };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((url: string) =>
-        Promise.resolve(new Response(JSON.stringify(url === "/readyz" ? ready : health), { status: url === "/readyz" ? 503 : 200 })),
-      ),
-    );
-    render(<App />);
-    expect(await screen.findByText("schema behind")).toBeInTheDocument();
-  });
-
-  it("shows unreachable instead of fake data when the API is down", async () => {
-    stubFetch(() => Promise.resolve(new Response("", { status: 503 })));
-    render(<App />);
-    expect(await screen.findByText(/API unreachable \(HTTP 503\)/)).toBeInTheDocument();
-  });
-
-  it("renders process groups and publication state from /api/v1/status", async () => {
-    const status = {
-      mode: "SIGNALS_ONLY",
-      execution: "DISABLED",
-      publication_kill_switch: { enabled: false },
-      processes: [
-        { group: "scheduler", alive: 1, leader: true, last_seen_at: "2026-12-01T14:00:00+00:00" },
-        { group: "worker", alive: 1, last_seen_at: "2026-12-01T14:00:00+00:00" },
-      ],
-    };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((url: string) =>
-        url === "/api/v1/status"
-          ? Promise.resolve(new Response(JSON.stringify(status), { status: 200 }))
-          : Promise.reject(new Error("offline")),
-      ),
-    );
-    render(<App />);
-    expect(await screen.findByText("1 alive · leader held")).toBeInTheDocument();
-    expect(screen.getByText("active")).toBeInTheDocument();
-    expect(screen.getByText("none published yet")).toBeInTheDocument();
-  });
-
-  it("shows empty states, not fake data, before any heartbeat", async () => {
-    const status = { publication_kill_switch: null, processes: null };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((url: string) =>
-        url === "/api/v1/status"
-          ? Promise.resolve(new Response(JSON.stringify(status), { status: 200 }))
-          : Promise.reject(new Error("offline")),
-      ),
-    );
-    render(<App />);
-    expect(await screen.findByText("no heartbeats yet")).toBeInTheDocument();
-    expect(screen.getByText("unknown")).toBeInTheDocument();
-  });
-
-  it("describes a scheduler without a leader", () => {
-    expect(describeProcess({ group: "scheduler", alive: 0, leader: false, last_seen_at: "" })).toBe("0 alive · leader none");
   });
 });

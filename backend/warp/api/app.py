@@ -15,6 +15,7 @@ from warp import __version__
 from warp.api.db import database_check, make_pool
 from warp.api.routes import router
 from warp.api.security import FailureLimiter
+from warp.api.stream import ChangeHub, PgListener
 from warp.core.safety import assert_signals_only
 from warp.core.settings import Settings, get_settings
 
@@ -29,14 +30,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     assert_signals_only(settings)
     pool = make_pool(settings)
+    hub = ChangeHub() if pool is not None else None
+    listener = PgListener(settings, hub) if hub is not None and settings.REALTIME_LISTEN_ENABLED else None
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         if pool is not None:
             pool.open(wait=False)
+        if listener is not None:
+            listener.start()
         try:
             yield
         finally:
+            if listener is not None:
+                listener.stop()
             if pool is not None:
                 pool.close()
 
@@ -45,6 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.pool = pool
+    app.state.hub = hub
     app.state.auth_limiter = FailureLimiter()
 
     @app.middleware("http")

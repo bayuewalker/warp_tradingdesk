@@ -54,6 +54,12 @@ primary_region = "sin"
   min_machines_running = 1
   processes = ["api"]
 
+  # Dashboard SSE streams hold one connection per open tab; the api caps subscribers at 64 (warp.api.stream).
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 120
+    hard_limit = 160
+
   [[http_service.checks]]
     method = "GET"
     path = "/healthz"

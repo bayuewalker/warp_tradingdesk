@@ -112,3 +112,13 @@ Append-only. Newest entries at the bottom. Times are WIB (UTC+7).
 - `warp.signals`: transitions with signal_events, ranked publish → outbox → DELIVER_OUTBOX; expiry/invalidation sweep.
 - `warp.delivery.telegram`: allow-listed chats, rate limits, kill switch defers, audit `SIGNAL_SENT`.
 - Scheduler enqueues refresh (1 min) and screen (15 min) when `PIPELINE_ENABLED`.
+
+## 2026-12-01 — M5 dashboard = prototype, realtime (PR-022…026 consolidated)
+- M2 pipeline merged as #19 (`67633fd`), Fly release v10; first live cycle: 4 candidates, 3 analysed (9 NVIDIA calls,
+  no fallback), 3 REJECTED by the Risk Engine (R:R 0.40–1.00 < 2.00), nothing published.
+- Migration `0005_realtime_notify`: statement-level `pg_notify('warp_desk', {t, op})` triggers on desk tables.
+- API: `GET /api/v1/desk` (one read-only snapshot), `/signals/{id}`, `/candles/{symbol}`, `GET /api/v1/stream` (SSE fed by
+  a LISTEN thread, debounced, 15 s pings), `POST /api/v1/admin/scan` (admin token, queues one screen job).
+- Frontend rebuilt from `blueprint-v1-prototype.html`: its CSS verbatim, all ten views/components with real data, SSE with
+  15 s polling fallback and a connection/last-updated indicator; simulation and paper controls disabled (phase 2).
+- `no-sample-data.test.ts` fails the build on hardcoded sample arrays, seeded ledgers or `Math.random` in components.
