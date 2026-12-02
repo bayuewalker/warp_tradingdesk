@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>W.A.R.P Trading Desk · Paper Mode v1.0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#060911;
+  --bg-grid:#0b101d;
+  --panel:#0c1220;
+  --panel-elev:#11192c;
+  --panel-hover:#162038;
+  --line:#1d2842;
+  --line-bright:#2a3a5e;
+  --blue:#3b82f6;
+  --blue-dim:#3b82f624;
+  --cyan:#22d3ee;
+  --cyan-dim:#22d3ee1f;
+  --green:#10b981;
+  --green-dim:#10b98122;
+  --red:#f43f5e;
+  --red-dim:#f43f5e24;
+  --amber:#f59e0b;
+  --amber-dim:#f59e0b22;
+  --purple:#a78bfa;
+  --text:#e6ecf8;
+  --text-dim:#94a3b8;
+  --muted:#64748b;
+  --radius:8px;
+  --radius-sm:5px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-padding-top:calc(64px + env(safe-area-inset-top,0px))}
+body{
+  margin:0;
+  background-color:var(--bg);
+  color:var(--text);
+  font:400 13.5px/1.55 'Inter',system-ui,-apple-system,sans-serif;
+  background-image:
+    radial-gradient(circle at 50% 0%,#121c3666 0%,transparent 55%),
+    linear-gradient(var(--bg-grid) 1px,transparent 1px),
+    linear-gradient(90deg,var(--bg-grid) 1px,transparent 1px);
+  background-size:100% 100%, 40px 40px, 40px 40px;
+  padding-bottom:calc(44px + env(safe-area-inset-bottom,0px));
+  overflow-x:hidden;
+}
+.mono{font-family:'JetBrains Mono',ui-monospace,Consolas,monospace}
+
+/* Top Institutional Command Header */
+.topbar{
+  position:sticky;top:0;z-index:40;
+  background:rgba(6,9,17,0.88);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);
+  padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;
+}
+.topbar-inner{
+  max-width:1380px;margin:0 auto;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-mark{
+  width:28px;height:28px;border-radius:6px;
+  background:linear-gradient(135deg,#3b82f6,#1d4ed8);
+  display:grid;place-items:center;
+  font:800 13px 'JetBrains Mono',monospace;color:#fff;
+  box-shadow:0 0 16px #3b82f655;
+}
+.brand-title{font:800 16px 'Inter',sans-serif;letter-spacing:.1em;color:#fff;line-height:1.1}
+.brand-sub{font:500 10px 'JetBrains Mono',monospace;color:var(--muted);letter-spacing:.08em}
+
+.status-cluster{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.badge{
+  display:inline-flex;align-items:center;gap:5px;
+  font:600 10.5px 'JetBrains Mono',monospace;
+  padding:4px 8px;border-radius:4px;
+  border:1px solid var(--line);
+  background:var(--panel);
+  color:var(--text-dim);
+  letter-spacing:.04em;white-space:nowrap;
+}
+.badge.paper{background:var(--amber-dim);color:#fbbf24;border-color:#f59e0b66;font-weight:700}
+.badge.locked{background:var(--red-dim);color:#fda4af;border-color:#f43f5e66}
+.badge.ok{background:var(--green-dim);color:#6ee7b7;border-color:#10b98166}
+.badge.info{background:var(--blue-dim);color:#93c5fd;border-color:#3b82f666}
+.badge.cyan{background:var(--cyan-dim);color:#67e8f9;border-color:#22d3ee66}
+.badge.warn{background:var(--amber-dim);color:#fcd34d;border-color:#f59e0b66}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block}
+.dot.pulse{animation:pulse 1.8s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.85)}}
+
+/* Navigation Bar */
+.nav-wrap{
+  background:rgba(12,18,32,0.75);
+  border-bottom:1px solid var(--line);
+  position:sticky;top:45px;z-index:35;
+  backdrop-filter:blur(8px);
+}
+nav{
+  max-width:1380px;margin:0 auto;
+  display:flex;gap:4px;overflow-x:auto;
+  padding:6px 12px;
+  scrollbar-width:none;
+}
+nav::-webkit-scrollbar{display:none}
+nav button{
+  flex:none;
+  display:inline-flex;align-items:center;gap:6px;
+  background:transparent;
+  border:1px solid transparent;
+  color:var(--text-dim);
+  padding:7px 11px;min-height:36px;
+  font:600 12px 'Inter',sans-serif;
+  cursor:pointer;border-radius:6px;
+  transition:all .15s ease;
+}
+nav button:hover{color:#fff;background:var(--panel-elev)}
+nav button.on{
+  color:#fff;
+  background:linear-gradient(180deg,#1e2e52,#15223d);
+  border-color:#3b82f688;
+  box-shadow:0 2px 12px #3b82f62b;
+}
+nav button .pill-cnt{
+  font:600 10px 'JetBrains Mono',monospace;
+  padding:1px 5px;border-radius:99px;
+  background:#3b82f633;color:#93c5fd;
+}
+
+/* Main Container */
+.wrap{max-width:1380px;margin:0 auto;padding:12px}
+
+/* Buttons */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  background:linear-gradient(180deg,#1d2d4e,#15223c);
+  color:#dbeafe;
+  border:1px solid #3b82f677;
+  padding:8px 13px;min-height:38px;
+  font:600 12px 'Inter',sans-serif;
+  cursor:pointer;border-radius:6px;
+  transition:all .15s ease;
+}
+.btn:hover:not(:disabled){background:#253a66;border-color:#60a5fa;color:#fff}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn:disabled{opacity:.42;cursor:not-allowed;border-color:var(--line);background:var(--panel);color:var(--muted)}
+.btn.danger{
+  background:linear-gradient(180deg,#4c1424,#350d19);
+  border-color:#f43f5e88;color:#fecdd3;
+}
+.btn.danger:hover:not(:disabled){background:#6b1930;border-color:var(--red);color:#fff}
+.btn.danger.armed{
+  background:var(--red);color:#fff;border-color:#fda4af;
+  box-shadow:0 0 18px #f43f5e88;
+}
+.btn.sm{padding:4px 9px;min-height:30px;font-size:11px;border-radius:5px}
+
+/* Cards & Grids */
+.card{
+  background:linear-gradient(180deg,var(--panel-elev),var(--panel));
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  padding:14px;
+  margin-bottom:12px;
+  box-shadow:0 4px 20px rgba(0,0,0,0.28);
+}
+.card-hd{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid #182238;
+}
+.card-hd h3{
+  margin:0;font:700 11px 'JetBrains Mono',monospace;
+  letter-spacing:.12em;color:var(--cyan);text-transform:uppercase;
+  display:flex;align-items:center;gap:6px;
+}
+.card-hd small{color:var(--muted);font:400 11px 'JetBrains Mono',monospace}
+
+.grid{display:grid;gap:10px}
+.k-grid{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}
+.two-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
+.ag-grid{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+
+/* KPI Tiles */
+.kpi{
+  background:linear-gradient(180deg,#121b30,#0d1424);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  padding:11px 12px;
+  position:relative;overflow:hidden;
+}
+.kpi::after{
+  content:"";position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,#3b82f655,transparent);
+}
+.kpi-lbl{display:block;color:var(--muted);font:600 10px 'JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+.kpi-val{font:700 19px 'JetBrains Mono',monospace;color:#fff;letter-spacing:-.02em}
+.kpi-sub{display:block;margin-top:3px;font:400 11px 'Inter',sans-serif;color:var(--text-dim)}
+
+.up{color:var(--green)!important}
+.dn{color:var(--red)!important}
+.mu{color:var(--muted)}
+.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+
+/* Tables */
+.tbl-wrap{overflow-x:auto;border:1px solid #182238;border-radius:6px;background:#090e1a}
+table{width:100%;border-collapse:collapse;font:400 12px 'JetBrains Mono',monospace}
+th{
+  background:#0d1424;color:var(--text-dim);text-align:left;
+  font:600 10.5px 'JetBrains Mono',monospace;letter-spacing:.05em;text-transform:uppercase;
+  padding:8px 9px;border-bottom:1px solid var(--line);white-space:nowrap;
+}
+td{padding:8px 9px;border-bottom:1px solid #131c31;white-space:nowrap;vertical-align:middle}
+tbody tr:hover{background:#121b30}
+tbody tr.sel{background:#3b82f61c;box-shadow:inset 2px 0 0 var(--blue)}
+
+/* Stepper */
+.stepper{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}
+.st-node{
+  font:600 10px 'JetBrains Mono',monospace;
+  padding:5px 8px;border-radius:4px;
+  border:1px solid var(--line);background:#090e19;color:var(--muted);
+  display:inline-flex;align-items:center;gap:4px;
+}
+.st-node.done{color:var(--cyan);border-color:#22d3ee55;background:#22d3ee10}
+.st-node.curr{color:#fff;border-color:var(--blue);background:#3b82f630;box-shadow:0 0 12px #3b82f644}
+.st-node.term{color:#fda4af;border-color:var(--red);background:var(--red-dim)}
+
+/* Agent Cards & DAG */
+.dag-bar{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:10px;border-radius:6px;background:#080d18;border:1px solid var(--line);
+  margin-bottom:10px;font:500 11px 'JetBrains Mono',monospace;color:var(--text-dim);
+}
+.dag-stage{padding:4px 8px;border-radius:4px;background:var(--panel-elev);border:1px solid var(--line-bright);color:#e2e8f0}
+.agent-card{
+  background:linear-gradient(180deg,#121a2e,#0c1220);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  padding:11px;transition:all .2s ease;
+}
+.agent-card.run{border-color:var(--amber);box-shadow:0 0 16px #f59e0b33}
+.agent-card.ok{border-color:#10b98155}
+.agent-card.fail{border-color:var(--red);background:#1f0d16}
+.agent-card p{margin:7px 0;color:#cbd5e1;font-size:12px;line-height:1.45;min-height:36px}
+
+/* Trading Desk Compact Cards & Ticker */
+.ticker{
+  overflow:hidden;white-space:nowrap;
+  border:1px solid var(--line);background:#080c16;
+  border-radius:6px;margin:8px 0;
+}
+.ticker-track{display:inline-block;animation:marquee 42s linear infinite;padding:6px 0;font:500 11.5px 'JetBrains Mono',monospace}
+.ticker:hover .ticker-track{animation-play-state:paused}
+.ticker-item{margin:0 16px;color:var(--text-dim)}
+.ticker-item b{color:#fff}
+@keyframes marquee{to{transform:translateX(-50%)}}
+
+.station-grid{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.station-card{
+  background:var(--panel);border:1px solid var(--line);
+  border-left:3px solid var(--c);border-radius:6px;padding:9px 10px;
+}
+.station-card.run{box-shadow:0 0 14px #f59e0b3b;border-color:var(--amber)}
+.station-card b{font:700 12px 'Inter',sans-serif;letter-spacing:.04em;color:var(--c)}
+.station-card p{margin:4px 0 0;font-size:11.5px;color:#94a3b8;min-height:32px;line-height:1.35}
+.led{display:inline-block;width:7px;height:7px;border-radius:50%;background:#334155;margin-right:5px}
+.led.RUNNING{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.led.DONE{background:var(--green)}
+.led.FAILED{background:var(--red)}
+
+/* Canvas & Code Blocks */
+canvas{width:100%;height:270px;display:block;background:#070b14;border:1px solid var(--line);border-radius:6px}
+#fl{width:100%;height:auto;display:block;image-rendering:pixelated;border-radius:6px;background:#0e1329}
+pre.rules{
+  margin:0;font:400 11.5px/1.6 'JetBrains Mono',monospace;
+  color:#93c5fd;white-space:pre-wrap;
+  background:#070b14;border:1px solid var(--line);border-radius:6px;padding:11px;
+}
+
+/* Timeline & Telegram Preview */
+.timeline{max-height:220px;overflow-y:auto;font:400 11.5px/1.7 'JetBrains Mono',monospace;color:#cbd5e1;padding-right:4px}
+.timeline-row{padding:3px 0;border-bottom:1px dashed #141e33}
+.timeline-row .ts{color:var(--muted);margin-right:6px}
+.tg-bubble{
+  background:linear-gradient(180deg,#0e2233,#0a1926);
+  border:1px solid #1e4e70;
+  border-radius:12px 12px 12px 3px;
+  padding:11px 12px;
+  font:400 11.5px/1.55 'JetBrains Mono',monospace;
+  color:#e0f2fe;white-space:pre-wrap;
+}
+
+/* Forms & Progress Bars */
+label.field{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  padding:8px 0;border-bottom:1px solid #151f36;font-size:12.5px;color:var(--text-dim);
+}
+label.field:last-of-type{border-bottom:none}
+input[type="number"],input[type="text"],select{
+  background:#070b14;color:#fff;border:1px solid var(--line-bright);
+  padding:7px 9px;border-radius:5px;font:500 12px 'JetBrains Mono',monospace;
+  width:155px;min-height:36px;
+}
+input:focus,select:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 2px #3b82f633}
+input[type="checkbox"]{width:18px;height:18px;accent-color:var(--blue);cursor:pointer}
+
+.prog-bar{height:7px;background:#080d18;border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:4px 0 10px}
+.prog-bar i{display:block;height:100%;background:var(--blue);transition:width .25s ease}
+
+/* Sticky Telemetry Footer & Toast */
+.foot{
+  position:fixed;bottom:0;left:0;right:0;z-index:35;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  padding:6px 14px calc(6px + env(safe-area-inset-bottom,0px));
+  background:rgba(6,9,17,0.92);
+  backdrop-filter:blur(10px);
+  border-top:1px solid var(--line);
+  font:500 10.5px 'JetBrains Mono',monospace;color:var(--text-dim);
+}
+.foot-group{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
+#toast{
+  position:fixed;left:50%;bottom:52px;transform:translateX(-50%) translateY(10px);
+  background:#0f172a;border:1px solid var(--blue);color:#fff;
+  padding:9px 15px;border-radius:6px;font:500 12px 'Inter',sans-serif;
+  box-shadow:0 10px 25px rgba(0,0,0,0.55);
+  opacity:0;transition:all .22s ease;pointer-events:none;z-index:50;
+}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media (max-width:640px){
+  .topbar-inner{gap:6px}
+  .brand-sub{display:none}
+  .nav-wrap{top:42px}
+  .kpi-val{font-size:17px}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark">W</div>
+      <div>
+        <div class="brand-title">W.A.R.P <span style="color:var(--blue)">TRADING DESK</span></div>
+        <div class="brand-sub">AUTONOMOUS INTELLIGENCE · BLUEPRINT v1.0</div>
+      </div>
+    </div>
+    <div class="status-cluster">
+      <span class="badge paper"><span class="dot pulse"></span>PAPER MODE · SIMULATED</span>
+      <span class="badge locked">LIVE EXECUTION DISABLED</span>
+      <span class="badge mono" id="clk">--:--:-- UTC</span>
+      <button class="btn danger sm" data-a="kill" id="kill">Kill Switch</button>
+    </div>
+  </div>
+</header>
+
+<div class="nav-wrap">
+  <nav id="nav" aria-label="Primary Trading Desk Views"></nav>
+</div>
+
+<main class="wrap" id="v"></main>
+
+<footer class="foot" id="ft"></footer>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = (s, e = document) => e.querySelector(s);
+const R = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const sl = ms => new Promise(r => setTimeout(r, ms));
+const f = (n, d = 2) => Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const now = () => Date.now();
+const T = t => new Date(t).toISOString().substr(11, 8);
+
+/* Canonical Symbol Registry (Blueprint Section 4) */
+const I = {
+  XAUUSD:     { p: 2650,   atr: 7.9,    sp: 0.35,    dp: 2, lv: 100, cl: "METAL",  cap: 0.8,    u: "lot" },
+  BTCUSD:     { p: 96400,  atr: 1250,   sp: 18,      dp: 1, lv: 1,   cl: "CRYPTO", cap: 45,     u: "BTC" },
+  ETHUSD:     { p: 3480,   atr: 58,     sp: 1.2,     dp: 2, lv: 1,   cl: "CRYPTO", cap: 3,      u: "ETH" },
+  EURUSD:     { p: 1.0878, atr: 0.0021, sp: 0.00008, dp: 5, lv: 1e5, cl: "FX",     cap: 0.0003, u: "lot" },
+  GBPUSD:     { p: 1.2641, atr: 0.0026, sp: 0.00011, dp: 5, lv: 1e5, cl: "FX",     cap: 0.0004, u: "lot" },
+  USDJPY:     { p: 151.9,  atr: 0.38,   sp: 0.012,   dp: 3, lv: 658, cl: "FX",     cap: 0.03,   u: "lot" },
+  "SOL/USDT": { p: 182,    atr: 4.1,    sp: 0.06,    dp: 2, lv: 1,   cl: "SPOT",   cap: 0.2,    u: "SOL" }
+};
+
+const SYMS = Object.keys(I);
+const px = (s, v) => f(v, I[s].dp);
+const bid = s => I[s].p - I[s].sp / 2;
+const ask = s => I[s].p + I[s].sp / 2;
+const age = s => (now() - I[s].lt) / 1000;
+
+/* Server-Side Policy & Runtime State */
+const P = { risk: 1, dloss: 2, minrr: 2, maxopen: 3, spreadx: 1, expcap: 2 };
+const A = { kill: false, pscan: false, nv: true, or: true, tick: 0, cash: 10000, start: 10000, sess: now(), en: {} };
+
+let EV = [], SG = [], OR = [], PS = [], LD = [], TL = [], OB = [], RUNS = [];
+let uid = 0, dups = 0, scr = "overview", sym = "XAUUSD", selSig = null, selRun = null, flt = "ALL", stale = {}, LAST = null;
+
+const PV = { NVIDIA: { n: 0, fail: 0, ms: 0, tok: 0 }, OpenRouter: { n: 0, fail: 0, ms: 0, tok: 0 } };
+const AG = {};
+const AGN = ["COMMANDER", "VANTAGE", "ATLAS", "ORACLE", "QUANT", "SENTINEL", "AEGIS"];
+AGN.forEach(n => AG[n] = { st: "IDLE", txt: "Awaiting candidate event" });
+
+/* Seed Historical OHLCV Candles & Demo Paper Ledger */
+SYMS.forEach(s => {
+  A.en[s] = true;
+  const x = I[s];
+  x.lt = now();
+  let p = x.p, c = [];
+  for (let i = 0; i < 80; i++) {
+    const o = p, cl = o + (Math.random() - 0.5) * x.atr * 0.9;
+    const h = Math.max(o, cl) + Math.random() * x.atr * 0.3;
+    const l = Math.min(o, cl) - Math.random() * x.atr * 0.3;
+    c.push([o, h, l, cl]);
+    p = cl;
+  }
+  const k = x.p - c[79][3];
+  c.forEach(a => { for (let j = 0; j < 4; j++) a[j] += k; });
+  I[s].H = c;
+});
+
+[
+  ["XAUUSD", "LONG", 1.9], ["BTCUSD", "SHORT", -1], ["EURUSD", "LONG", 2.1],
+  ["XAUUSD", "SHORT", -1], ["ETHUSD", "LONG", 0.4], ["USDJPY", "SHORT", 2.3],
+  ["GBPUSD", "LONG", -1], ["BTCUSD", "LONG", 1.8], ["XAUUSD", "LONG", -1],
+  ["EURUSD", "SHORT", 2.0], ["ETHUSD", "SHORT", -1], ["XAUUSD", "LONG", 1.2],
+  ["SOL/USDT", "LONG", 2.2], ["GBPUSD", "SHORT", -1]
+].forEach(([s, d, r], i) => {
+  LD.push({ id: "D" + i, t: now() - (14 - i) * 36e5, sym: s, dir: d, r, pnl: r * 100, fee: 0, reason: r > 0 ? "TP" : "SL", demo: 1 });
+});
+
+const log = (k, m) => { TL.unshift({ t: now(), k, m }); TL.splice(70); };
+const up = p => ((p.dir == "LONG" ? 1 : -1) * ((p.mark || p.fill) - p.fill)) * p.lots * I[p.sym].lv;
+const eq = () => A.cash + PS.filter(p => p.open).reduce((a, p) => a + up(p), 0);
+const dayPnl = () => LD.filter(l => l.t >= A.sess).reduce((a, l) => a + l.pnl, 0) + PS.filter(p => p.open).reduce((a, p) => a + up(p), 0);
+
+function toast(m) {
+  const t = $("#toast");
+  t.textContent = m;
+  t.className = "on";
+  setTimeout(() => t.className = "", 2100);
+}
+
+/* Transactional Signal State Machine (Blueprint Section 6) */
+function mv(s, st, d) {
+  s.ev.push({ t: now(), from: s.st, to: st, d: d || "" });
+  s.st = st;
+  log(st == "REJECTED" || st == "INVALIDATED" ? "r" : "b", `[${s.id}] ${s.sym} → ${st}${d ? " · " + d : ""}`);
+}
+
+/* Deterministic Risk Policy Engine (Blueprint Section 7) */
+function risk(q) {
+  const x = I[q.sym], c = [], d = Math.abs(q.entry - q.sl), rr = Math.abs(q.tp - q.entry) / d;
+  const live = PS.filter(p => p.open), pend = OR.filter(o => o.st == "WORKING");
+  if (A.kill) c.push("KILL_SWITCH");
+  if (rr < P.minrr) c.push("RR_BELOW_MIN");
+  if (x.sp > x.cap * P.spreadx) c.push("SPREAD_HIGH");
+  if (d > 2.6 * x.atr) c.push("STOP_TOO_WIDE");
+  if (d < 0.5 * x.atr) c.push("STOP_TOO_TIGHT");
+  if (age(q.sym) > 30) c.push("STALE_DATA");
+  if (live.length + pend.length >= P.maxopen) c.push("MAX_OPEN");
+  if (live.some(p => p.sym == q.sym)) c.push("SYMBOL_EXPOSURE");
+  if (live.filter(p => I[p.sym].cl == x.cl).length >= P.expcap) c.push("CLASS_EXPOSURE");
+  if (dayPnl() <= -P.dloss / 100 * A.start) c.push("DAILY_LOSS");
+  return { ok: !c.length, codes: c, rr };
+}
+
+/* Ingress & Screener Candidate Gate */
+function ingest(src, s, tf, fromUser) {
+  const key = `${src}:${s}:${tf}:${Math.floor(now() / 60000)}`;
+  if (EV.some(e => e.key == key)) {
+    dups++;
+    log("a", `[INGRESS] Duplicate ${src} ${s} ${tf} dropped (idempotency key matched)`);
+    if (fromUser) toast("Duplicate dropped: idempotency key matched");
+    return;
+  }
+  const e = {
+    id: "E" + (++uid), key, src, sym: s, tf,
+    bias: pick(["BULLISH", "BEARISH"]),
+    setup: pick(["EMA 20/50/200 pullback", "Structure breakout retest", "Liquidity sweep + FVG", "Volatility range break"]),
+    vol: pick(["NORMAL", "NORMAL", "EXPANDING"]),
+    score: Math.round(R(58, 93)), ts: now(), st: "DETECTED"
+  };
+  EV.unshift(e);
+  EV.splice(16);
+  LAST = e;
+  log("g", `[${e.id}] ${src} event ${s} ${tf} · score ${e.score}`);
+  if (e.score < 65) {
+    e.st = "BELOW_THRESHOLD";
+    return;
+  }
+  analyze(e);
+}
+
+/* Multi-Agent Orchestration & Provider Routing (Blueprint Section 5) */
+async function ai(run, n, txt) {
+  const pr = A.nv ? "NVIDIA" : A.or ? "OpenRouter" : null;
+  AG[n] = { st: "RUNNING", txt: "Executing bounded schema prompt…" };
+  if (!pr) {
+    PV.NVIDIA.fail++;
+    throw n;
+  }
+  if (!A.nv && pr == "OpenRouter") PV.NVIDIA.fail++;
+  const t = now();
+  await sl(R(360, 880));
+  let rt = 0;
+  if (Math.random() < 0.08) {
+    rt = 1;
+    await sl(260);
+  }
+  const o = { a: n, prov: pr, model: "<APPROVED_MODEL_ID>", ms: now() - t, tok: Math.round(R(620, 1850)), rt, txt };
+  run.trace.push(o);
+  PV[pr].n++;
+  PV[pr].ms += o.ms;
+  PV[pr].tok += o.tok;
+  AG[n] = { st: "DONE", txt, prov: pr, ms: o.ms, tok: o.tok, at: now() };
+  return o;
+}
+
+async function analyze(e) {
+  const s = e.sym, x = I[s], dir = e.bias == "BULLISH" ? 1 : -1;
+  const run = { id: "R" + (++uid), ev: e, sym: s, trace: [], t0: now(), st: "ANALYZING" };
+  RUNS.unshift(run);
+  RUNS.splice(10);
+  selRun = run;
+
+  const sg = { id: "S" + (++uid), sym: s, dir: dir > 0 ? "LONG" : "SHORT", st: "DETECTED", ev: [{ t: now(), from: "", to: "DETECTED", d: e.src }], run, e };
+  SG.unshift(sg);
+  SG.splice(35);
+  selSig = sg;
+
+  mv(sg, "ANALYZING");
+  e.st = "ANALYZING";
+  AG.COMMANDER = { st: "RUNNING", txt: `Orchestrating graph ${run.id} (${s} ${e.tf})` };
+
+  try {
+    const sn = `snapshot ${s}@${px(s, x.p)} ATR ${px(s, x.atr)} spread ${px(s, x.sp)}`;
+    await Promise.all([
+      ai(run, "VANTAGE", `${e.bias} regime, vol ${e.vol}. ${sn}`),
+      ai(run, "ATLAS", `${e.setup}: swing ${px(s, x.p - dir * 0.7 * x.atr)} held; invalidation ${px(s, x.p - dir * 1.2 * x.atr)}`),
+      ai(run, "ORACLE", "No high-impact macro event in window; headline age <6h (timestamps verified)")
+    ]);
+    await Promise.all([
+      ai(run, "QUANT", "Backend R:R computed; confidence ≠ win probability; sample size n < 100"),
+      ai(run, "SENTINEL", `Spread ${px(s, x.sp)} vs cap ${px(s, x.cap)}; open positions ${PS.filter(p => p.open).length}/${P.maxopen}`)
+    ]);
+
+    const lim = Math.random() < 0.4;
+    const ent = lim ? x.p - dir * 0.15 * x.atr : (dir > 0 ? ask(s) : bid(s));
+    const risk$ = R(0.8, 1.7) * x.atr;
+    const rr = R(1.5, 3.3);
+    const rec = e.score >= 70 && Math.random() > 0.15 ? "ENTER" : "WAIT";
+
+    await ai(run, "AEGIS", `Cross-agent synthesis complete → ${rec}`);
+    AG.COMMANDER = { st: "DONE", txt: `Run ${run.id} completed` };
+
+    const q = {
+      sym: s, dir: sg.dir, type: lim ? "LIMIT" : "MARKET",
+      entry: +ent.toFixed(x.dp),
+      sl: +(ent - dir * risk$).toFixed(x.dp),
+      tp: +(ent + dir * risk$ * rr).toFixed(x.dp)
+    };
+    Object.assign(sg, q, { conf: e.score, rec });
+
+    mv(sg, "VALIDATING");
+    await sl(350);
+    const d = risk(q);
+    sg.rk = d;
+
+    if (rec == "WAIT") {
+      mv(sg, "REJECTED", "AEGIS_WAIT");
+      sg.rk = { ok: false, codes: ["AEGIS_WAIT"], rr: d.rr };
+      return;
+    }
+    if (!d.ok) {
+      mv(sg, "REJECTED", d.codes.join(", "));
+      return;
+    }
+
+    mv(sg, "APPROVED");
+    await sl(280);
+    OB.unshift({ key: `sig:${sg.id}:telegram:1`, sg, st: "PENDING", id: "", t: now(), k: "SIGNAL" });
+    mv(sg, "PUBLISHED", "transactional outbox queued");
+    setTimeout(() => {
+      const o = OB.find(z => z.sg == sg && z.k == "SIGNAL");
+      if (o) {
+        o.st = "SENT";
+        o.id = "msg_" + Math.floor(R(1e3, 9e3));
+      }
+    }, 850);
+    paperOrder(sg);
+  } catch (er) {
+    AGN.forEach(n => {
+      if (AG[n].st == "RUNNING") AG[n] = { st: "FAILED", txt: "Provider unavailable (fail-closed)" };
+    });
+    mv(sg, "EXPIRED", "AI providers unavailable; run deferred, no signal created");
+    run.st = "DEFERRED";
+    AG.COMMANDER = { st: "IDLE", txt: "Deferred: both providers unavailable (fail closed)" };
+  } finally {
+    run.st = run.st == "DEFERRED" ? "DEFERRED" : "DONE";
+    e.st = sg.st;
+  }
+}
+
+/* Paper Broker Simulator & Immutable Ledger (Blueprint Section 8) */
+function paperOrder(sg) {
+  const x = I[sg.sym];
+  const r$ = P.risk / 100 * eq();
+  const raw = r$ / (Math.abs(sg.entry - sg.sl) * x.lv);
+  const lots = Math.max(0.001, Math.floor(raw * (x.u == "lot" ? 100 : 1000)) / (x.u == "lot" ? 100 : 1000));
+  const o = { id: "O" + (++uid), sg, sym: sg.sym, dir: sg.dir, type: sg.type, price: sg.entry, sl: sg.sl, tp: sg.tp, lots, r$, st: "WORKING", age: 0 };
+  OR.unshift(o);
+  log("c", `[${o.id}] Paper ${o.type} ${o.dir} ${f(lots, 3)} ${x.u} ${o.sym}`);
+  if (o.type == "MARKET") fill(o);
+}
+
+function fill(o) {
+  const x = I[o.sym], L = o.dir == "LONG";
+  const slip = 0.03 * x.atr;
+  const fp = L ? ask(o.sym) + slip : bid(o.sym) - slip;
+  const fee = fp * o.lots * x.lv * 5e-5;
+  o.st = "FILLED";
+  A.cash -= fee;
+  PS.unshift({ id: "P" + (++uid), o, sg: o.sg, sym: o.sym, dir: o.dir, lots: o.lots, fill: fp, mark: fp, sl: o.sl, tp: o.tp, fee, r$: o.r$, open: 1, age: 0, t: now(), slip });
+  mv(o.sg, "ACTIVE", `filled ${px(o.sym, fp)} (spread+slip+fee)`);
+}
+
+function close(p, ex, why) {
+  const L = p.dir == "LONG";
+  const pnl = (L ? 1 : -1) * (ex - p.fill) * p.lots * I[p.sym].lv - p.fee;
+  p.open = 0;
+  A.cash += pnl + p.fee;
+  LD.push({ id: "L" + (++uid), t: now(), sym: p.sym, dir: p.dir, lots: p.lots, entry: p.fill, exit: ex, pnl, r: pnl / p.r$, fee: p.fee, reason: why });
+  mv(p.sg, "CLOSED", `${why} ${pnl >= 0 ? "+" : ""}${f(pnl)}`);
+  OB.unshift({ key: `sig:${p.sg.id}:telegram:close`, sg: p.sg, st: "SENT", id: "msg_" + Math.floor(R(1e3, 9e3)), t: now(), k: "UPDATE" });
+}
+
+function step() {
+  OR.filter(o => o.st == "WORKING").forEach(o => {
+    o.age++;
+    const L = o.dir == "LONG";
+    if (L ? bid(o.sym) <= o.sl : ask(o.sym) >= o.sl) {
+      o.st = "CANCELLED";
+      mv(o.sg, "INVALIDATED", "price breached stop before fill");
+    } else if (L ? ask(o.sym) <= o.price : bid(o.sym) >= o.price) {
+      fill(o);
+    } else if (o.age > 150) {
+      o.st = "EXPIRED";
+      mv(o.sg, "EXPIRED", "limit validity window expired");
+    }
+  });
+
+  PS.filter(p => p.open).forEach(p => {
+    const L = p.dir == "LONG", m = L ? bid(p.sym) : ask(p.sym);
+    p.mark = m;
+    p.age++;
+    /* Conservative collision rule: stop checked before target */
+    if (L ? m <= p.sl : m >= p.sl) close(p, p.sl, "SL");
+    else if (L ? m >= p.tp : m <= p.tp) close(p, p.tp, "TP");
+    else if (p.age > 360) close(p, m, "EXPIRY");
+  });
+}
+
+function tick() {
+  A.tick++;
+  SYMS.forEach(s => {
+    const x = I[s];
+    if (stale[s]) return;
+    x.p += (Math.random() - 0.5) * x.atr * 0.3;
+    x.lt = now();
+    const c = x.H, l = c[c.length - 1];
+    l[3] = x.p;
+    l[1] = Math.max(l[1], x.p);
+    l[2] = Math.min(l[2], x.p);
+    if (A.tick % 12 == 0) {
+      c.push([x.p, x.p, x.p, x.p]);
+      c.shift();
+    }
+  });
+  step();
+  if (A.tick % 25 == 0 && !A.pscan) {
+    const s = pick(SYMS.filter(z => A.en[z]));
+    if (s) ingest("POLL_ADAPTER", s, "H1");
+  }
+  refresh();
+}
+
+/* UI Helper Components */
+const STS = ["DETECTED", "ANALYZING", "VALIDATING", "APPROVED", "PUBLISHED", "ACTIVE", "CLOSED"];
+const badge = (t, c) => `<span class="badge ${c || ""}">${t}</span>`;
+const stateCol = s => ({ REJECTED: "locked", INVALIDATED: "locked", EXPIRED: "warn", CLOSED: "cyan", ACTIVE: "ok", PUBLISHED: "info", APPROVED: "info" })[s] || "";
+const tbl = (h, rows) => `<div class="tbl-wrap"><table><thead><tr>${h.map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td class="mu" colspan="${h.length}" style="text-align:center;padding:16px">No records in current view</td></tr>`}</tbody></table></div>`;
+const card = (t, b, r) => `<section class="card"><div class="card-hd"><h3>${t}</h3>${r ? `<small>${r}</small>` : ""}</div>${b}</section>`;
+const kpi = (l, v, s, c) => `<div class="kpi"><span class="kpi-lbl">${l}</span><span class="kpi-val ${c || ""}">${v}</span><span class="kpi-sub">${s || "&nbsp;"}</span></div>`;
+const pnlHtml = v => `<span class="${v >= 0 ? "up" : "dn"}">${v >= 0 ? "+" : ""}${f(v)}</span>`;
+const stepper = s => `<div class="stepper">${STS.map((z, i) => `<span class="st-node ${s.st == z ? "curr" : STS.indexOf(s.st) > i ? "done" : ""}">${z}</span>`).join("")}${["REJECTED", "EXPIRED", "INVALIDATED"].includes(s.st) ? `<span class="st-node term">${s.st}</span>` : ""}</div>`;
+
+function stats() {
+  const n = LD.length, w = LD.filter(l => l.pnl > 0), ls = LD.filter(l => l.pnl <= 0);
+  const gw = w.reduce((a, l) => a + l.pnl, 0), gl = Math.abs(ls.reduce((a, l) => a + l.pnl, 0));
+  let e = A.start, pk = e, dd = 0;
+  LD.forEach(l => {
+    e += l.pnl;
+    pk = Math.max(pk, e);
+    dd = Math.max(dd, (pk - e) / pk * 100);
+  });
+  return { n, w: w.length, l: ls.length, wr: n ? w.length / n * 100 : 0, ar: n ? LD.reduce((a, l) => a + l.r, 0) / n : 0, pf: gl ? gw / gl : 0, dd };
+}
+
+/* 10 Blueprint v1.0 Views */
+const V = {};
+
+V.overview = () => {
+  const openPos = PS.filter(p => p.open).length;
+  const pendOrd = OR.filter(o => o.st == "WORKING").length;
+  const activeSig = SG.filter(s => ["PUBLISHED", "ACTIVE"].includes(s.st)).length;
+  const staleCnt = SYMS.filter(s => age(s) > 30).length;
+  const qDepth = RUNS.filter(r => r.st == "ANALYZING").length + OB.filter(o => o.st == "PENDING").length;
+  const dPnl = dayPnl();
+  const st = stats();
+
+  return `
+    <div class="grid k-grid" style="margin-bottom:12px">
+      ${kpi("Paper Equity", "$" + f(eq()), "Cash balance $" + f(A.cash))}
+      ${kpi("Session P&L", (dPnl >= 0 ? "+" : "") + "$" + f(dPnl), "Simulated daily ledger", dPnl >= 0 ? "up" : "dn")}
+      ${kpi("Open Positions", `${openPos} / ${P.maxopen}`, `${pendOrd} working limit orders`)}
+      ${kpi("Active Signals", activeSig, "Published + active lifecycle")}
+      ${kpi("Scanner Freshness", staleCnt ? `${staleCnt} STALE` : "FRESH", `${SYMS.length} canonical instruments`, staleCnt ? "dn" : "up")}
+      ${kpi("Queue Depth", qDepth, "Active DAG runs + outbox")}
+      ${kpi("Provider Route", A.nv ? "NVIDIA NIM" : A.or ? "OpenRouter" : "DOWN", A.nv ? "Primary active" : A.or ? "Backup active" : "Fail-closed", A.nv ? "up" : A.or ? "" : "dn")}
+      ${kpi("Ledger Sample (n)", st.n, st.n < 100 ? "n < 100 · uncalibrated" : "Calibrated threshold")}
+    </div>
+    ${card("Live Signal Lifecycle Pipeline", `
+      <div class="row" style="justify-content:space-between;margin-bottom:6px">
+        <span class="mono" style="font-size:12px;color:#fff">${selSig ? `${selSig.id} · <b>${selSig.sym}</b> ${selSig.dir} (${selSig.type || "PENDING"})` : "No active signal selected"}</span>
+        <div class="row">
+          <button class="btn sm" data-a="scan">▶ Trigger Scan</button>
+          ${selSig ? `<button class="btn sm" data-a="nav" data-i="signals">Inspect Signal</button>` : ""}
+        </div>
+      </div>
+      ${selSig ? stepper(selSig) : `<span class="mu">Awaiting candidate event above score ≥ 65…</span>`}
+    `, selRun ? `Run ${selRun.id} · ${selRun.st}` : "Idle")}
+    <div class="grid two-grid">
+      ${card("Paper Equity Curve (Simulated)", `<canvas id="eq"></canvas>`, "Includes seeded demo baseline + live paper fills")}
+      ${card("Structured Event Timeline", `<div class="timeline">${TL.slice(0, 32).map(t => `<div class="timeline-row"><span class="ts">${T(t.t)}</span>${t.m}</div>`).join("")}</div>`, "Canonical state transitions")}
+    </div>`;
+};
+
+V.screener = () => {
+  return card("Canonical Market Universe & Watchlist", tbl(
+    ["Symbol", "Class", "Bid", "Ask", "Spread", "Cap", "ATR", "Freshness", "Scan", "Last Candidate"],
+    SYMS.map(s => {
+      const e = EV.find(z => z.sym == s), a = age(s), spHigh = I[s].sp > I[s].cap * P.spreadx;
+      return `<tr>
+        <td><b>${s}</b></td>
+        <td>${badge(I[s].cl)}</td>
+        <td>${px(s, bid(s))}</td>
+        <td>${px(s, ask(s))}</td>
+        <td class="${spHigh ? "dn" : ""}">${px(s, I[s].sp)}</td>
+        <td class="mu">${px(s, I[s].cap)}</td>
+        <td class="mu">${px(s, I[s].atr)}</td>
+        <td>${a > 30 ? badge("STALE " + Math.round(a) + "s", "locked") : badge(a.toFixed(0) + "s OK", "ok")}</td>
+        <td><input type="checkbox" data-en="${s}" ${A.en[s] ? "checked" : ""} aria-label="Enable scan for ${s}"></td>
+        <td>${e ? `${e.bias} · ${e.setup} (<b>${e.score}</b>)` : "<span class='mu'>—</span>"}</td>
+      </tr>`;
+    })
+  ), "7 configured instruments · >30s rejected as stale") +
+  card("Ingress & Candidate Screening Gate", `
+    <div class="row" style="margin-bottom:10px">
+      <select id="sy" aria-label="Select symbol for webhook simulation">${SYMS.map(s => `<option>${s}</option>`).join("")}</select>
+      <button class="btn" data-a="hook">Simulate TradingView Webhook</button>
+      <button class="btn" data-a="dup">Test Idempotent Duplicate</button>
+      <button class="btn ${stale.XAUUSD ? "danger" : ""}" data-a="stale">${stale.XAUUSD ? "Restore XAUUSD Feed" : "Inject XAUUSD Stale Feed"}</button>
+    </div>
+    ${tbl(
+      ["Event ID", "Source", "Symbol", "TF", "Bias", "Setup Candidate", "Vol", "Score", "Gate Status", "Action"],
+      EV.map(e => `<tr>
+        <td>${e.id}</td>
+        <td>${e.src}</td>
+        <td><b>${e.sym}</b></td>
+        <td>${e.tf}</td>
+        <td class="${e.bias == "BULLISH" ? "up" : "dn"}">${e.bias}</td>
+        <td>${e.setup}</td>
+        <td>${e.vol}</td>
+        <td><b>${e.score}</b></td>
+        <td>${badge(e.st, e.st == "BELOW_THRESHOLD" ? "warn" : "info")}</td>
+        <td><button class="btn sm" data-a="insp" data-i="${e.id}">Inspect</button></td>
+      </tr>`)
+    )}`, `Threshold: score ≥ 65 · Dropped duplicates: ${dups}`);
+};
+
+V.agents = () => {
+  return `
+    <div class="card">
+      <div class="card-hd">
+        <h3>Multi-Agent DAG Orchestration & Provider Routing</h3>
+        <small>NVIDIA Primary → OpenRouter Fallback → Fail-Closed</small>
+      </div>
+      <div class="dag-bar">
+        <span class="dag-stage"><b>COMMANDER</b> (Orchestrator)</span>
+        <span>→</span>
+        <span class="dag-stage">Parallel: <b>VANTAGE</b> · <b>ATLAS</b> · <b>ORACLE</b></span>
+        <span>→</span>
+        <span class="dag-stage">Dependent: <b>QUANT</b> · <b>SENTINEL</b></span>
+        <span>→</span>
+        <span class="dag-stage">Synthesis: <b>AEGIS</b> → Risk Engine</span>
+      </div>
+      <div class="row">
+        <button class="btn ${A.nv ? "" : "danger"}" data-a="nv">${A.nv ? "Inject NVIDIA Outage" : "Restore NVIDIA Primary"}</button>
+        <button class="btn ${A.or ? "" : "danger"}" data-a="or">${A.or ? "Inject OpenRouter Outage" : "Restore OpenRouter Backup"}</button>
+        ${badge(A.nv ? "ACTIVE ROUTE: NVIDIA PRIMARY" : A.or ? "FAILOVER ROUTE: OPENROUTER" : "ALL PROVIDERS DOWN · FAIL CLOSED", A.nv ? "ok" : A.or ? "warn" : "locked")}
+      </div>
+    </div>
+    <div class="grid ag-grid" style="margin-bottom:12px">
+      ${AGN.map(n => {
+        const a = AG[n];
+        const cls = a.st == "RUNNING" ? "run" : a.st == "DONE" ? "ok" : a.st == "FAILED" ? "fail" : "";
+        return `<div class="agent-card ${cls}">
+          <div class="row" style="justify-content:space-between">
+            <b style="font-size:13px;letter-spacing:.06em">${n}</b>
+            ${badge(a.st, a.st == "RUNNING" ? "warn" : a.st == "DONE" ? "ok" : a.st == "FAILED" ? "locked" : "")}
+          </div>
+          <p>${a.txt}</p>
+          <div class="mono mu" style="font-size:10.5px">${a.prov ? `${a.prov} · ${a.ms}ms · ${a.tok} tok` : "Awaiting execution"}</div>
+        </div>`;
+      }).join("")}
+    </div>
+    ${card("Durable Run Trace & Schema Validation", tbl(
+      ["Agent", "Provider", "Model ID", "Latency", "Tokens", "Retries", "Schema", "Structured Summary"],
+      (selRun ? selRun.trace : []).map(t => `<tr>
+        <td><b>${t.a}</b></td>
+        <td>${badge(t.prov, t.prov == "NVIDIA" ? "ok" : "warn")}</td>
+        <td class="mu">${t.model}</td>
+        <td>${t.ms} ms</td>
+        <td>${t.tok}</td>
+        <td>${t.rt}</td>
+        <td>${badge("VALID", "ok")}</td>
+        <td style="white-space:normal;min-width:240px">${t.txt}</td>
+      </tr>`)
+    ), selRun ? `Run ${selRun.id} · ${selRun.sym} · Confidence ≠ Win Probability` : "No active run")}`;
+};
+
+const STN = [
+  { n: "ATLAS", tag: "STRUCTURE", role: "FVG & liquidity levels", c: "#f43f5e", x: 20, y: 36, ag: 1, s: "XAUUSD" },
+  { n: "VANTAGE", tag: "REGIME", role: "Directional bias & trend", c: "#ec4899", x: 60, y: 36, ag: 1, s: "BTCUSD" },
+  { n: "COMMANDER", tag: "LEAD", role: "Durable graph scheduler", c: "#e2e8f0", x: 100, y: 36, ag: 1, s: "EURUSD" },
+  { n: "QUANT", tag: "MATH", role: "Backend R:R & uncertainty", c: "#3b82f6", x: 20, y: 58, ag: 1, s: "ETHUSD" },
+  { n: "SENTINEL", tag: "RISK AI", role: "Spread, vol & exposure", c: "#f59e0b", x: 60, y: 58, ag: 1, s: "GBPUSD" },
+  { n: "ORACLE", tag: "MACRO", role: "Event risk & timestamps", c: "#10b981", x: 100, y: 58, ag: 1, s: "XAUUSD" },
+  { n: "RISK ENGINE", tag: "POLICY", role: "Deterministic gatekeeper", c: "#fb923c", x: 20, y: 80, s: "USDJPY" },
+  { n: "AEGIS", tag: "SYNTHESIS", role: "Final proposal builder", c: "#a78bfa", x: 60, y: 80, ag: 1, s: "SOL/USDT" },
+  { n: "PAPER ENGINE", tag: "SIMULATOR", role: "Bid/ask fills & ledger", c: "#facc15", x: 100, y: 80, s: "BTCUSD" }
+];
+
+function stS(s) {
+  if (s.ag) {
+    const a = AG[s.n];
+    return { st: a.st, txt: a.txt, at: a.at };
+  }
+  if (s.n == "RISK ENGINE") {
+    const l = SG.find(g => g.rk);
+    return { st: SG.some(g => g.st == "VALIDATING") ? "RUNNING" : "IDLE", txt: l ? (l.rk.ok ? "Approved " + l.sym : "Rejected: " + l.rk.codes[0]) : "All deterministic rules armed" };
+  }
+  const w = OR.filter(o => o.st == "WORKING").length, o = PS.filter(p => p.open).length;
+  return { st: w + o ? "RUNNING" : "IDLE", txt: `${o} open · ${w} working` };
+}
+
+V.desk = () => `
+  <div class="card">
+    <div class="card-hd">
+      <h3>W.A.R.P AI Trading Floor · Live Operations</h3>
+      <small id="dk-hd"></small>
+    </div>
+    <div class="row">
+      <button class="btn sm" data-a="scan">▶ Run Scan Now</button>
+      <button class="btn sm" data-a="nav" data-i="risk">Risk Policy</button>
+      <button class="btn sm" data-a="nav" data-i="settings">Universe Setup</button>
+      ${badge("SIMULATED PAPER DESK · NO BROKER CONNECTION", "paper")}
+    </div>
+    <div class="ticker"><div class="ticker-track" id="dk-tk"></div></div>
+    <canvas id="fl"></canvas>
+  </div>
+
+  <div class="grid station-grid" id="dk-cards" style="margin-bottom:12px"></div>
+
+  <div class="grid two-grid">
+    <div class="card">
+      <div class="card-hd"><h3>Paper Equity & Session P&L</h3><small>Simulated account</small></div>
+      <div id="dk-bal"></div>
+      <canvas id="eq" style="height:155px;margin-top:10px"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-hd"><h3>AEGIS Proposal & Risk Gate</h3><small>AI proposes · Risk validates</small></div>
+      <div id="dk-an"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hd"><h3 id="dk-ct">Price Action & Levels</h3><small>Entry / SL / TP overlay</small></div>
+    <div class="row" id="dk-sym" style="margin-bottom:10px"></div>
+    <canvas id="ch"></canvas>
+  </div>
+
+  <div class="grid two-grid">
+    <div class="card">
+      <div class="card-hd"><h3>desk_policy.py</h3><small>Immutable server-side guardrails</small></div>
+      <pre class="rules" id="dk-rules"></pre>
+    </div>
+    <div class="card">
+      <div class="card-hd"><h3>desk_audit.log</h3><small>Correlation & state trail</small></div>
+      <div class="timeline" id="dk-log" style="max-height:220px"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hd"><h3>Active Paper Positions & Recent Ledger</h3><small>Conservative SL-first collision</small></div>
+    <div id="dk-pos"></div>
+  </div>`;
+
+function deskUpdate() {
+  const L = PS.filter(p => p.open), sg = selSig, rec = sg && sg.rec ? sg.rec : "—";
+  $("#dk-hd").textContent = "OPERATIONAL · H1 · " + T(now()) + " UTC";
+  if (!$("#dk-tk").innerHTML || A.tick % 4 == 0) {
+    const k = SYMS.map(s => `<span class="ticker-item">${s} <b>${px(s, I[s].p)}</b> <span class="mu">(${px(s, I[s].sp)})</span></span>`).join("");
+    $("#dk-tk").innerHTML = k + k;
+  }
+  $("#dk-cards").innerHTML = STN.map(s => {
+    const z = stS(s);
+    return `<div class="station-card ${z.st == "RUNNING" ? "run" : ""}" style="--c:${s.c}">
+      <div class="row" style="justify-content:space-between"><b>${s.n}</b><span class="badge" style="padding:2px 5px;font-size:9.5px">${s.tag}</span></div>
+      <small class="mu" style="display:block;font-size:11px">${s.role}</small>
+      <div class="mono mu" style="font-size:10px;margin-top:4px"><i class="led ${z.st}"></i>${z.st}</div>
+      <p>${z.txt || "—"}</p>
+    </div>`;
+  }).join("");
+
+  $("#dk-bal").innerHTML = `
+    <div class="kpi" style="border:none;padding:2px 0;background:transparent">
+      <span class="kpi-lbl">SIMULATED PAPER EQUITY</span>
+      <span class="kpi-val up" style="font-size:26px">$${f(eq())}</span>
+      <span class="kpi-sub">Session ${pnlHtml(dayPnl())} · Unrealized ${pnlHtml(eq() - A.cash)} · Balance $${f(A.cash)}</span>
+    </div>`;
+
+  $("#dk-an").innerHTML = `
+    <div class="grid k-grid" style="margin-bottom:8px">
+      <div class="kpi"><span class="kpi-lbl">AEGIS CALL</span><span class="kpi-val" style="color:${rec == "ENTER" ? "var(--green)" : rec == "WAIT" ? "var(--amber)" : "var(--muted)"}">${rec}</span></div>
+      <div class="kpi"><span class="kpi-lbl">CANDIDATE SCORE</span><span class="kpi-val">${sg && sg.e ? sg.e.score : "—"}</span></div>
+      <div class="kpi"><span class="kpi-lbl">INSTRUMENT</span><span class="kpi-val" style="font-size:15px">${sg ? sg.sym + " " + sg.dir : "—"}</span></div>
+    </div>
+    <p class="mu" style="margin:0;font-size:12px">${sg ? `<b>${sg.id}</b> [${sg.st}] · ` : ""}${AG.AEGIS.txt}</p>`;
+
+  $("#dk-rules").textContent = `POLICY = {  # Blueprint v1.0 Locked MVP Config
+  "universe":       [${SYMS.filter(z => A.en[z]).map(s => `"${s}"`).join(", ")}],
+  "risk_per_trade": "${P.risk}%",
+  "daily_loss_cap": "${P.dloss}% (-$${f(P.dloss / 100 * A.start)})",
+  "min_rr_ratio":   ${P.minrr},
+  "max_open_pos":   ${P.maxopen},
+  "fill_model":     "bid/ask + slippage + commission",
+  "collision_rule": "STOP_BEFORE_TARGET (conservative)",
+  "live_execution": False  # Hard-disabled
+}`;
+
+  $("#dk-log").innerHTML = TL.slice(0, 18).map(t => `<div class="timeline-row"><span class="ts">${T(t.t)}</span>${t.m}</div>`).join("");
+  $("#dk-sym").innerHTML = SYMS.map(s => `<button class="btn sm" data-a="sym" data-i="${s}" style="${s == sym ? "border-color:var(--cyan);color:#fff" : "opacity:.6"}">${s}</button>`).join("");
+  $("#dk-ct").textContent = `${sym} · H1 (Simulated) · Bid ${px(sym, bid(sym))} / Ask ${px(sym, ask(sym))}`;
+
+  $("#dk-pos").innerHTML = `<div class="mono mu" style="font-size:10.5px;margin-bottom:4px">OPEN PAPER POSITIONS (${L.length})</div>` +
+    tbl(["Symbol", "Dir", "Size", "Fill", "Mark", "SL", "TP", "Unrealized", "Action"], L.map(p => `<tr>
+      <td><b>${p.sym}</b></td><td class="${p.dir == "LONG" ? "up" : "dn"}">${p.dir}</td><td>${f(p.lots, 3)}</td>
+      <td>${px(p.sym, p.fill)}</td><td>${px(p.sym, p.mark)}</td><td>${px(p.sym, p.sl)}</td><td>${px(p.sym, p.tp)}</td>
+      <td>${pnlHtml(up(p))}</td><td><button class="btn sm danger" data-a="cp" data-i="${p.id}">Close</button></td>
+    </tr>`)) +
+    `<div class="mono mu" style="font-size:10.5px;margin:10px 0 4px">RECENT CLOSED LEDGER</div>` +
+    tbl(["Time", "Symbol", "Dir", "R-Mult", "Net P&L", "Exit Reason", "Origin"], [...LD].reverse().slice(0, 5).map(l => `<tr>
+      <td>${T(l.t)}</td><td><b>${l.sym}</b></td><td>${l.dir}</td><td>${f(l.r)}R</td>
+      <td>${pnlHtml(l.pnl)}</td><td>${l.reason}</td><td>${l.demo ? badge("DEMO", "warn") : badge("PAPER", "info")}</td>
+    </tr>`));
+
+  drawEq();
+  drawCh();
+}
+
+function plant(r, x, y) {
+  r(x, y + 5, 5, 4, "#6b3f2a"); r(x + 1, y + 4, 3, 1, "#8a5a3c");
+  r(x + 1, y, 1, 5, "#10b981"); r(x + 3, y + 1, 1, 4, "#10b981");
+  r(x + 2, y - 1, 1, 5, "#34d399"); r(x - 1, y + 2, 2, 1, "#34d399"); r(x + 4, y + 2, 2, 1, "#34d399");
+}
+
+function drawFloor() {
+  const c = $("#fl");
+  if (!c) return;
+  const W = c.parentElement.clientWidth - 28;
+  if (W < 100) return;
+  const d = devicePixelRatio || 1, u = W / 120, H = Math.round(112 * u);
+  if (c.width != Math.round(W * d) || c.height != Math.round(H * d)) {
+    c.width = Math.round(W * d);
+    c.height = Math.round(H * d);
+    c.style.width = W + "px";
+    c.style.height = H + "px";
+  }
+  const g = c.getContext("2d"), t = now();
+  g.setTransform(d, 0, 0, d, 0, 0);
+  g.imageSmoothingEnabled = false;
+  const r = (x, y, w, h, k) => { g.fillStyle = k; g.fillRect(Math.round(x * u), Math.round(y * u), Math.ceil(w * u), Math.ceil(h * u)); };
+  const fs = n => Math.round(n * u) + "px ";
+
+  r(0, 0, 120, 30, "#0c1226");
+  for (let i = 0; i < 120; i += 8) r(i, 0, 0.4, 30, "#141e3d");
+  r(0, 29, 120, 1.2, "#3b82f6");
+  r(0, 30.2, 120, 0.6, "#22d3ee");
+  for (let y = 31; y < 112; y += 6) for (let x = 0; x < 120; x += 6) r(x, y, 6, 6, ((x + y) / 6) % 2 ? "#111833" : "#0e142b");
+
+  [5, 104].forEach(x => {
+    r(x, 4, 12, 20, "#151f42");
+    r(x, 4, 12, 1, "#3b82f6");
+    r(x + 3, 10, 6, 6, "#e2e8f0");
+    r(x + 4, 11, 4, 4, "#3b82f6");
+  });
+
+  r(28, 3, 64, 22, "#070b14");
+  r(28, 3, 64, 0.8, "#22d3ee");
+  const Hs = I[sym].H.slice(-40), lo = Math.min(...Hs.map(a => a[2])), hi = Math.max(...Hs.map(a => a[1])), Y = v => 23 - (v - lo) / ((hi - lo) || 1) * 15;
+  Hs.forEach((a, i) => {
+    const x = 30 + i * 1.5, k = a[3] >= a[0] ? "#10b981" : "#f43f5e";
+    r(x + 0.4, Y(a[1]), 0.4, Math.max(0.4, Y(a[2]) - Y(a[1])), k);
+    r(x, Math.min(Y(a[0]), Y(a[3])), 1, Math.max(0.6, Math.abs(Y(a[0]) - Y(a[3]))), k);
+  });
+
+  g.fillStyle = "#94a3b8";
+  g.font = fs(2.3) + "JetBrains Mono,monospace";
+  g.textAlign = "left";
+  g.fillText(sym + " H1 · PAPER", 30 * u, 6 * u);
+  g.textAlign = "center";
+  g.fillStyle = "#22d3ee";
+  g.fillText("WARP FLOOR · " + PS.filter(p => p.open).length + " OPEN · " + (A.kill ? "KILL SWITCH ON" : "READY"), 60 * u, 27.8 * u);
+
+  plant(r, 2, 24); plant(r, 113, 24); plant(r, 2, 100); plant(r, 113, 100);
+
+  STN.forEach(s => {
+    const z = stS(s), run = z.st == "RUNNING", bob = run ? Math.sin(t / 110) * 0.8 : Math.sin(t / 700 + s.x) * 0.25, x = s.x - 16, y = s.y;
+    const mon = (mx, sy) => {
+      r(mx, y, 9, 7, "#080d1a");
+      r(mx, y, 9, 0.5, s.c);
+      const A2 = I[sy].H.slice(-14), l = Math.min(...A2.map(a => a[3])), h = Math.max(...A2.map(a => a[3]));
+      g.strokeStyle = run ? s.c : "#3b82f6";
+      g.lineWidth = Math.max(1, u * 0.35);
+      g.beginPath();
+      A2.forEach((a, i) => {
+        const X = (mx + 1 + i * 7 / 13) * u, Yy = (y + 5.8 - (a[3] - l) / ((h - l) || 1) * 4) * u;
+        i ? g.lineTo(X, Yy) : g.moveTo(X, Yy);
+      });
+      g.stroke();
+    };
+    mon(x, s.s);
+    mon(x + 23, SYMS[(SYMS.indexOf(s.s) + 2) % 7]);
+    r(x + 10, y - 1, 12, 8, "#080d1a");
+    r(x + 10, y - 1, 12, 0.6, run ? s.c : "#334155");
+    if (run) { g.shadowColor = s.c; g.shadowBlur = u * 3; }
+    g.fillStyle = run ? s.c : "#94a3b8";
+    g.font = "bold " + fs(2.2) + "JetBrains Mono,monospace";
+    g.textAlign = "center";
+    g.fillText(s.n.split(" ")[0], (x + 16) * u, (y + 4.2) * u);
+    g.shadowBlur = 0;
+
+    r(x - 1, y + 8, 34, 6, "#1e293b");
+    r(x - 1, y + 8, 34, 0.8, "#334155");
+    r(x + 1, y + 14, 5, 6, "#172033");
+    r(x + 26, y + 14, 5, 6, "#172033");
+    r(x + 13, y + 16, 6, 3, "#131b2e");
+    r(x + 15, y + 19, 2, 3, "#131b2e");
+    r(x + 11, y + 22, 10, 1, "#131b2e");
+    r(x + 29, y + 9.4, 1.6, 1.6, z.st == "RUNNING" ? "#f59e0b" : z.st == "DONE" ? "#10b981" : z.st == "FAILED" ? "#f43f5e" : "#334155");
+
+    const sx = x + 11, sy = y + 8.5 + bob, bl = t % 3000 < 150;
+    r(sx + 1, sy, 8, 1, s.c);
+    r(sx, sy + 1, 10, 7, s.c);
+    r(sx + 1, sy + 8, 8, 1, s.c);
+    r(sx + 2, sy + 3, 2.2, 2.4, "#fff");
+    r(sx + 5.8, sy + 3, 2.2, 2.4, "#fff");
+    r(sx + 3, sy + (bl ? 4.5 : 3.8), 1.2, bl ? 0.5 : 1.4, "#0f172a");
+    r(sx + 6.6, sy + (bl ? 4.5 : 3.8), 1.2, bl ? 0.5 : 1.4, "#0f172a");
+
+    if (s.n == "ATLAS") r(sx + 1, sy + 2.4, 8, 1.8, "#38bdf899");
+    else if (s.n == "RISK ENGINE") { r(sx, sy - 1.5, 10, 2, "#facc15"); r(sx + 3, sy - 2.5, 4, 1, "#facc15"); }
+    else if (s.n == "COMMANDER") r(sx + 3, sy - 1.6, 4, 1.6, "#fbbf24");
+    else if (s.n == "VANTAGE") r(sx + 3, sy - 2.6, 4, 2.6, s.c);
+    else r(sx + 4, sy - 1.5, 2, 1.5, "#fff");
+
+    if (run || (z.at && t - z.at < 5000)) {
+      const m = run ? "analyzing…" : (z.txt || "").slice(0, 24);
+      g.font = fs(2.0) + "Inter,sans-serif";
+      g.textAlign = "left";
+      const w2 = g.measureText(m).width / u + 3, bx = Math.min(118 - w2, Math.max(2, s.x - w2 / 2)), by = y - 7;
+      r(bx, by, w2, 4.2, "#f1f5f9");
+      r(s.x - 0.6, by + 4.2, 1.2, 1.4, "#f1f5f9");
+      g.fillStyle = "#060911";
+      g.fillText(m, (bx + 1.5) * u, (by + 3) * u);
+    }
+  });
+
+  const cm = STN[2];
+  STN.forEach(s => {
+    if (s !== cm && s.ag && stS(s).st == "RUNNING") {
+      const k = (t / 700 + s.x / 50) % 1;
+      r(cm.x + (s.x - cm.x) * k, cm.y + 10 + (s.y - cm.y) * k, 1.6, 1.6, s.c);
+    }
+  });
+}
+
+V.signals = () => {
+  const L = ["ALL", ...STS, "REJECTED", "EXPIRED", "INVALIDATED"];
+  const rows = SG.filter(s => flt == "ALL" || s.st == flt);
+  const s = selSig;
+  return `
+    <div class="row" style="margin-bottom:10px">
+      ${L.map(z => `<button class="btn sm" data-a="flt" data-i="${z}" style="${z == flt ? "border-color:var(--cyan);color:#fff" : "opacity:.65"}">${z}</button>`).join("")}
+    </div>
+    ${card("Canonical Signal Registry", tbl(
+      ["Signal ID", "Symbol", "Side", "Order", "Entry", "Stop Loss", "Take Profit", "Backend R:R", "Lifecycle State", "Action"],
+      rows.map(g => `<tr class="${g == s ? "sel" : ""}">
+        <td><b>${g.id}</b></td>
+        <td><b>${g.sym}</b></td>
+        <td class="${g.dir == "LONG" ? "up" : "dn"}">${g.dir}</td>
+        <td>${g.type || "—"}</td>
+        <td>${g.entry ? px(g.sym, g.entry) : "—"}</td>
+        <td>${g.sl ? px(g.sym, g.sl) : "—"}</td>
+        <td>${g.tp ? px(g.sym, g.tp) : "—"}</td>
+        <td>${g.rk ? g.rk.rr.toFixed(2) : "—"}</td>
+        <td>${badge(g.st, stateCol(g.st))}</td>
+        <td><button class="btn sm" data-a="sg" data-i="${g.id}">Inspect</button></td>
+      </tr>`)
+    ), `Showing ${rows.length} of ${SG.length} persisted signals`)}
+    ${s ? card(`Signal Inspector · ${s.id} (${s.sym} ${s.dir})`, `
+      ${stepper(s)}
+      <div class="grid two-grid" style="margin-top:12px">
+        <div>
+          <div class="mono" style="font-size:11px;color:var(--cyan);margin-bottom:6px">DETERMINISTIC RISK ENGINE GATE</div>
+          <div class="row" style="margin-bottom:8px">
+            ${s.rk ? (s.rk.ok ? badge("POLICY APPROVED", "ok") : s.rk.codes.map(c => badge(c, "locked")).join("")) : badge("PENDING VALIDATION")}
+          </div>
+          <p class="mu" style="font-size:12px;margin:0 0 10px">Backend R:R = <b>${s.rk ? s.rk.rr.toFixed(2) : "—"}</b> (never trusted from LLM output). Model confidence <b>${s.conf || "—"}</b> is uncalibrated and not a win probability.</p>
+          <div class="mono" style="font-size:11px;color:var(--cyan);margin-bottom:4px">AEGIS FINAL RATIONALE</div>
+          <p style="font-size:12.5px;margin:0 0 10px">${AG.AEGIS.txt}</p>
+          <div class="mono" style="font-size:11px;color:var(--cyan);margin-bottom:4px">APPEND-ONLY SIGNAL_EVENTS AUDIT LOG</div>
+          <div class="timeline" style="max-height:140px">${s.ev.map(e => `<div class="timeline-row"><span class="ts">${T(e.t)}</span>${e.from ? e.from + " → " : ""}<b>${e.to}</b> ${e.d}</div>`).join("")}</div>
+        </div>
+        <div>
+          <div class="mono" style="font-size:11px;color:var(--cyan);margin-bottom:6px">TELEGRAM TRANSACTIONAL OUTBOX</div>
+          <div class="row" style="margin-bottom:8px">
+            ${(() => {
+              const o = OB.find(z => z.sg == s);
+              return o ? badge(o.st, o.st == "SENT" ? "ok" : "warn") + badge(o.key) + (o.id ? badge(o.id, "cyan") : "") : badge("NOT QUEUED (REJECTED/PENDING)");
+            })()}
+          </div>
+          <div class="tg-bubble">${s.entry ? `🤖 <b>W.A.R.P PAPER SIGNAL</b> · ${s.id}\nInstrument: <b>${s.sym}</b> (${s.dir} · ${s.type})\nEntry: <code>${px(s.sym, s.entry)}</code>\nStop Loss: <code>${px(s.sym, s.sl)}</code>\nTake Profit: <code>${px(s.sym, s.tp)}</code>\nBackend R:R: <code>${s.rk ? s.rk.rr.toFixed(2) : "—"}</code> · Conf: <code>${s.conf}</code>\nLifecycle: <b>${s.st}</b>\n⚠️ <i>Simulated paper execution only. No real order placed.</i>` : "Agent graph analysis in progress…"}</div>
+        </div>
+      </div>
+    `) : ""}`;
+};
+
+V.paper = () => {
+  const dd = stats().dd;
+  return `
+    <div class="grid k-grid" style="margin-bottom:12px">
+      ${kpi("Virtual Cash Balance", "$" + f(A.cash), "Settled paper cash")}
+      ${kpi("Paper Account Equity", "$" + f(eq()), "Cash + unrealized P&L")}
+      ${kpi("Unrealized P&L", pnlHtml(eq() - A.cash), "Mark-to-bid/ask")}
+      ${kpi("Max Ledger Drawdown", f(dd) + "%", "Peak-to-trough closed trades")}
+    </div>
+    ${card("Open Paper Positions", tbl(
+      ["Position ID", "Symbol", "Dir", "Size", "Fill Price", "Mark", "Stop Loss", "Take Profit", "Fee", "Unrealized P&L", "Control"],
+      PS.filter(p => p.open).map(p => `<tr>
+        <td><b>${p.id}</b></td><td><b>${p.sym}</b></td><td class="${p.dir == "LONG" ? "up" : "dn"}">${p.dir}</td>
+        <td>${f(p.lots, 3)}</td><td>${px(p.sym, p.fill)}</td><td>${px(p.sym, p.mark)}</td>
+        <td>${px(p.sym, p.sl)}</td><td>${px(p.sym, p.tp)}</td><td class="mu">$${f(p.fee)}</td>
+        <td>${pnlHtml(up(p))}</td><td><button class="btn sm danger" data-a="cp" data-i="${p.id}">Close Paper</button></td>
+      </tr>`)
+    ), "Fills model bid/ask spread, slippage & commission")}
+    ${card("Pending Working Limit Orders", tbl(
+      ["Order ID", "Symbol", "Dir", "Type", "Limit Price", "Size", "Age"],
+      OR.filter(o => o.st == "WORKING").map(o => `<tr>
+        <td>${o.id}</td><td><b>${o.sym}</b></td><td class="${o.dir == "LONG" ? "up" : "dn"}">${o.dir}</td>
+        <td>${o.type}</td><td>${px(o.sym, o.price)}</td><td>${f(o.lots, 3)}</td><td>${o.age}s</td>
+      </tr>`)
+    ))}
+    ${card("Immutable Paper Ledger", tbl(
+      ["Timestamp", "Symbol", "Dir", "Exit Price", "R-Multiple", "Net P&L", "Fee", "Close Reason", "Source"],
+      [...LD].reverse().slice(0, 25).map(l => `<tr>
+        <td>${T(l.t)}</td><td><b>${l.sym}</b></td><td>${l.dir}</td>
+        <td>${l.exit ? px(l.sym, l.exit) : "—"}</td><td>${f(l.r)}R</td>
+        <td>${pnlHtml(l.pnl)}</td><td class="mu">$${f(l.fee)}</td>
+        <td>${l.reason}</td><td>${l.demo ? badge("DEMO", "warn") : badge("PAPER", "info")}</td>
+      </tr>`)
+    ), "Conservative collision rule: stop evaluated before target")}`;
+};
+
+V.analytics = () => {
+  const s = stats(), by = {};
+  LD.forEach(l => {
+    by[l.sym] = by[l.sym] || { n: 0, p: 0, r: 0 };
+    by[l.sym].n++;
+    by[l.sym].p += l.pnl;
+    by[l.sym].r += l.r;
+  });
+  return `
+    <div class="card" style="border-color:#f59e0b88;background:linear-gradient(180deg,#261a0c,#141013)">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <b style="color:#fbbf24">STATISTICAL SAMPLE SIZE NOTICE · n = ${s.n} CLOSED TRADES</b>
+          <p class="mu" style="margin:4px 0 0;font-size:12px">Below n = 100 closed trades, win rate and expectancy metrics are not statistically significant. AI confidence scores are uncalibrated model scores, not win probabilities. Includes seeded demo ledger entries.</p>
+        </div>
+        ${badge("SAMPLE n = " + s.n, "warn")}
+      </div>
+    </div>
+    <div class="grid k-grid" style="margin-bottom:12px">
+      ${kpi("Win / Loss Record", `${s.w}W / ${s.l}L`, `${f(s.wr, 1)}% historical win rate`)}
+      ${kpi("Expectancy (Avg R)", `${f(s.ar)}R`, "Per closed paper trade", s.ar >= 0 ? "up" : "dn")}
+      ${kpi("Profit Factor", f(s.pf), "Gross profit / gross loss")}
+      ${kpi("Max Drawdown", f(s.dd) + "%", "Immutable ledger equity curve")}
+    </div>
+    <div class="grid two-grid">
+      ${card("Paper Equity Progression", `<canvas id="eq"></canvas>`)}
+      ${card("Performance by Instrument", tbl(
+        ["Symbol", "Trades (n)", "Net P&L", "Average R"],
+        Object.entries(by).map(([k, v]) => `<tr><td><b>${k}</b></td><td>${v.n}</td><td>${pnlHtml(v.p)}</td><td>${f(v.r / v.n)}R</td></tr>`)
+      ))}
+    </div>`;
+};
+
+V.risk = () => {
+  const L = PS.filter(p => p.open), rej = {};
+  SG.filter(s => s.st == "REJECTED" && s.rk).forEach(s => s.rk.codes.forEach(c => rej[c] = (rej[c] || 0) + 1));
+  const nm = [
+    ["risk", "Risk per trade (%)"],
+    ["dloss", "Daily loss limit (%)"],
+    ["minrr", "Minimum R:R ratio"],
+    ["maxopen", "Max concurrent open positions"],
+    ["expcap", "Max exposure per asset class"],
+    ["spreadx", "Spread cap multiplier"]
+  ];
+  return `
+    <div class="grid two-grid">
+      ${card("Deterministic Server-Side Risk Policy", `
+        ${nm.map(([k, l]) => `<label class="field"><span>${l}</span><input type="number" step="0.1" data-p="${k}" value="${P[k]}"></label>`).join("")}
+        <div class="row" style="margin-top:12px">
+          <button class="btn danger ${A.kill ? "armed" : ""}" data-a="kill">${A.kill ? "Release Paper Kill Switch" : "Trigger Emergency Kill Switch"}</button>
+          <button class="btn" data-a="pscan">${A.pscan ? "Resume Market Scanner" : "Pause Market Scanner"}</button>
+        </div>
+        <p class="mu" style="font-size:11.5px;margin:10px 0 0">Emergency kill switch immediately halts new paper order creation. No broker or exchange APIs exist in MVP.</p>
+      `, "Enforced before paper execution")}
+      <div>
+        ${card("Live Exposure & Daily Loss Guardrails", `
+          <div class="row" style="justify-content:space-between;font-size:12px"><span>Concurrent Open Positions</span><b class="mono">${L.length} / ${P.maxopen}</b></div>
+          <div class="prog-bar"><i style="width:${Math.min(100, L.length / P.maxopen * 100)}%"></i></div>
+          <div class="row" style="justify-content:space-between;font-size:12px"><span>Session P&L vs Daily Loss Limit</span><b class="mono">$${f(dayPnl())} / -$${f(P.dloss / 100 * A.start)}</b></div>
+          <div class="prog-bar"><i style="width:${Math.min(100, Math.max(0, -dayPnl()) / (P.dloss / 100 * A.start) * 100)}%;background:var(--red)"></i></div>
+        `)}
+        ${card("Rejected Proposal Reason Codes", Object.keys(rej).length ? Object.entries(rej).map(([k, v]) => `<label class="field"><span class="mono">${k}</span>${badge(v + " rejected", "locked")}</label>`).join("") : `<span class="mu" style="font-size:12px">No rejections recorded yet. Inject a stale XAUUSD feed or lower max open cap to test deterministic rejection.</span>`)}
+        ${card("Execution Boundary Enforcement", `
+          <label class="field"><span class="mono">LIVE_EXECUTION_ENABLED</span>${badge("false · hard-disabled", "locked")}</label>
+          <label class="field"><span class="mono">BROKER_ADAPTER_ROUTES</span>${badge("omitted from MVP build", "locked")}</label>
+        `)}
+      </div>
+    </div>`;
+};
+
+V.monitor = () => {
+  const pg = [
+    ["web", "FastAPI HTTP & WebSocket ingress"],
+    ["scanner", "Market polling & freshness gates"],
+    ["orchestrator", "Durable LangGraph state checkpoints"],
+    ["ai-worker", "NVIDIA / OpenRouter bounded inference"],
+    ["signal-worker", "Deterministic risk & paper ledger"],
+    ["telegram", "Transactional outbox delivery"],
+    ["scheduler", "Periodic health & stale checks"],
+    ["monitor", "Independent heartbeat watchdog"]
+  ];
+  return card("Fly.io Process Group Topology", tbl(
+    ["Process Group", "Responsibility", "Status", "Heartbeat", "Queue Depth"],
+    pg.map(([p, desc], i) => `<tr>
+      <td><b>${p}</b></td>
+      <td class="mu">${desc}</td>
+      <td>${badge("RUNNING", "ok")}</td>
+      <td>${(A.tick + i) % 4 + 1}s ago</td>
+      <td>${p == "ai-worker" ? RUNS.filter(r => r.st == "ANALYZING").length : p == "telegram" ? OB.filter(o => o.st == "PENDING").length : 0}</td>
+    </tr>`)
+  ), "Single image · independently scalable process groups") +
+  `<div class="grid two-grid">
+    ${card("AI Provider Telemetry", tbl(
+      ["Provider", "Role", "Calls", "Failovers", "Avg Latency", "Total Tokens"],
+      ["NVIDIA", "OpenRouter"].map(k => `<tr>
+        <td><b>${k}</b></td>
+        <td>${k == "NVIDIA" ? "Primary" : "Fallback"}</td>
+        <td>${PV[k].n}</td>
+        <td>${k == "NVIDIA" ? PV.NVIDIA.fail : 0}</td>
+        <td>${PV[k].n ? Math.round(PV[k].ms / PV[k].n) : 0} ms</td>
+        <td>${PV[k].tok.toLocaleString()}</td>
+      </tr>`)
+    ))}
+    ${card("Locked MVP Environment Flags", [
+      "PAPER_TRADING_ENABLED=true",
+      "LIVE_EXECUTION_ENABLED=false",
+      "MT5_EXECUTION_ENABLED=false",
+      "THREECOMMAS_EXECUTION_ENABLED=false"
+    ].map(x => {
+      const [k, v] = x.split("=");
+      return `<label class="field"><span class="mono">${k}</span>${badge(v, v == "true" ? "ok" : "locked")}</label>`;
+    }).join(""))}
+  </div>`;
+};
+
+V.settings = () => {
+  return card("Configured Market Universe", SYMS.map(s => `<label class="field"><span><b>${s}</b> <span class="mu">· ${I[s].cl} (${I[s].u})</span></span><input type="checkbox" data-en="${s}" ${A.en[s] ? "checked" : ""}></label>`).join("")) +
+  card("Provider & Notification Configuration", `
+    <label class="field"><span>NVIDIA Primary Model ID</span><input type="text" placeholder="<APPROVED_MODEL_ID>"></label>
+    <label class="field"><span>OpenRouter Fallback Model ID</span><input type="text" placeholder="<APPROVED_MODEL_ID>"></label>
+    <label class="field"><span>Market Scan Interval</span><select><option>25s (MVP Demo)</option><option>1m</option><option>5m</option><option>15m</option></select></label>
+    <label class="field"><span>Telegram Allowed Chat IDs</span><input type="text" placeholder="<ALLOWLIST>"></label>
+    <label class="field"><span>Notify on Approved Paper Signals</span><input type="checkbox" checked></label>
+    <label class="field"><span>Notify on Provider Failover / Stale Feed</span><input type="checkbox" checked></label>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" data-a="save">Save Configuration</button>
+      <button class="btn" disabled title="Live MT5 execution is excluded from Blueprint v1.0 MVP">Connect MT5 · Disabled</button>
+      <button class="btn" disabled title="Live 3Commas execution is excluded from Blueprint v1.0 MVP">Connect 3Commas · Disabled</button>
+    </div>
+    <p class="mu" style="font-size:11.5px;margin:10px 0 0">Blueprint v1.0 Rule: Model IDs and endpoints require M0 smoke-test verification. Live execution credentials are omitted by design.</p>
+  `);
+};
+
+const NAV = [
+  ["overview", "Overview"],
+  ["screener", "Market Screener"],
+  ["agents", "AI Agent Room"],
+  ["desk", "Trading Desk"],
+  ["signals", "Signal Center"],
+  ["paper", "Paper Trading"],
+  ["analytics", "Analytics"],
+  ["risk", "Risk Control"],
+  ["monitor", "System Monitoring"],
+  ["settings", "Settings"]
+];
+
+/* Canvas Charts */
+function draw(id, fn) {
+  const c = $("#" + id);
+  if (!c) return;
+  const d = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  c.width = w * d;
+  c.height = h * d;
+  const g = c.getContext("2d");
+  g.scale(d, d);
+  fn(g, w, h);
+}
+
+function drawEq() {
+  draw("eq", (g, w, h) => {
+    let e = A.start;
+    const pts = [e];
+    LD.forEach(l => pts.push(e += l.pnl));
+    pts.push(eq() - A.cash + e);
+    const lo = Math.min(...pts) - 40, hi = Math.max(...pts) + 40;
+    const X = i => 14 + i / (pts.length - 1) * (w - 28);
+    const Y = v => h - 18 - (v - lo) / (hi - lo) * (h - 36);
+
+    /* Subtle grid lines */
+    g.strokeStyle = "#141e33";
+    g.lineWidth = 1;
+    for (let i = 0; i < 4; i++) {
+      const y = 18 + i * (h - 36) / 3;
+      g.beginPath(); g.moveTo(14, y); g.lineTo(w - 14, y); g.stroke();
+    }
+
+    /* Area gradient */
+    const grad = g.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, "rgba(59,130,246,0.28)");
+    grad.addColorStop(1, "rgba(59,130,246,0.0)");
+    g.fillStyle = grad;
+    g.beginPath();
+    pts.forEach((v, i) => i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)));
+    g.lineTo(X(pts.length - 1), h - 18);
+    g.lineTo(X(0), h - 18);
+    g.closePath();
+    g.fill();
+
+    /* Equity stroke */
+    g.strokeStyle = "#3b82f6";
+    g.lineWidth = 2.2;
+    g.shadowColor = "#3b82f6";
+    g.shadowBlur = 10;
+    g.beginPath();
+    pts.forEach((v, i) => i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)));
+    g.stroke();
+    g.shadowBlur = 0;
+
+    g.fillStyle = "#94a3b8";
+    g.font = "600 11px JetBrains Mono,monospace";
+    g.fillText("EQUITY $" + f(pts[pts.length - 1]), 14, 14);
+  });
+}
+
+function drawCh() {
+  draw("ch", (g, w, h) => {
+    const x = I[sym], c = x.H;
+    const s = SG.find(z => z.sym == sym && z.entry && !["REJECTED", "EXPIRED", "INVALIDATED"].includes(z.st));
+    const lv = s ? [s.entry, s.sl, s.tp] : [];
+    let lo = Math.min(...c.map(a => a[2]), ...lv), hi = Math.max(...c.map(a => a[1]), ...lv);
+    const pd = (hi - lo) * 0.08;
+    lo -= pd;
+    hi += pd;
+    const Y = v => h - 16 - (v - lo) / (hi - lo) * (h - 32), cw = (w - 72) / c.length;
+
+    g.font = "10px JetBrains Mono,monospace";
+    for (let i = 0; i < 5; i++) {
+      const v = lo + (hi - lo) * i / 4, y = Y(v);
+      g.strokeStyle = "#131c31";
+      g.beginPath(); g.moveTo(0, y); g.lineTo(w - 68, y); g.stroke();
+      g.fillStyle = "#64748b";
+      g.fillText(px(sym, v), w - 65, y + 3);
+    }
+
+    c.forEach((a, i) => {
+      const X = i * cw + cw / 2, u = a[3] >= a[0], k = u ? "#10b981" : "#f43f5e";
+      g.strokeStyle = g.fillStyle = k;
+      g.beginPath(); g.moveTo(X, Y(a[1])); g.lineTo(X, Y(a[2])); g.stroke();
+      g.fillRect(X - cw * 0.34, Math.min(Y(a[0]), Y(a[3])), cw * 0.68, Math.max(1.5, Math.abs(Y(a[0]) - Y(a[3]))));
+    });
+
+    [["BID", bid(sym), "#64748b"], ...(s ? [["ENTRY", s.entry, "#22d3ee"], ["SL", s.sl, "#f43f5e"], ["TP", s.tp, "#10b981"]] : [])].forEach(([t, v, k]) => {
+      const y = Y(v);
+      g.strokeStyle = k;
+      g.setLineDash([5, 4]);
+      g.beginPath(); g.moveTo(0, y); g.lineTo(w - 68, y); g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = k;
+      g.fillRect(w - 68, y - 7, 66, 14);
+      g.fillStyle = "#060911";
+      g.font = "bold 9px JetBrains Mono,monospace";
+      g.fillText(t + " " + px(sym, v), w - 65, y + 3);
+    });
+  });
+}
+
+/* Render Loop & Navigation */
+function renderNav() {
+  const openCnt = PS.filter(p => p.open).length;
+  const runCnt = RUNS.filter(r => r.st == "ANALYZING").length;
+  $("#nav").innerHTML = NAV.map(([k, l]) => {
+    let badgeHtml = "";
+    if (k == "paper" && openCnt) badgeHtml = `<span class="pill-cnt">${openCnt}</span>`;
+    if (k == "agents" && runCnt) badgeHtml = `<span class="pill-cnt">${runCnt}</span>`;
+    return `<button class="${k == scr ? "on" : ""}" data-a="nav" data-i="${k}">${l}${badgeHtml}</button>`;
+  }).join("");
+}
+
+function refresh() {
+  $("#clk").textContent = T(now()) + " UTC";
+  const k = $("#kill");
+  k.textContent = A.kill ? "Kill Switch ON" : "Kill Switch";
+  k.classList.toggle("armed", A.kill);
+
+  $("#ft").innerHTML = `
+    <div class="foot-group">
+      <span>NVIDIA ${A.nv ? "<b class='up'>●</b>" : "<b class='dn'>○</b>"}</span>
+      <span>OPENROUTER ${A.or ? "<b class='up'>●</b>" : "<b class='dn'>○</b>"}</span>
+      <span>DAG RUNS <b>${RUNS.filter(r => r.st == "ANALYZING").length}</b></span>
+      <span>OUTBOX <b>${OB.filter(o => o.st == "PENDING").length}</b></span>
+    </div>
+    <div class="foot-group">
+      <span>KILL SWITCH ${A.kill ? "<b class='dn'>ARMED</b>" : "off"}</span>
+      <span style="color:var(--amber)">PAPER LEDGER ONLY</span>
+    </div>`;
+
+  renderNav();
+  if (scr == "risk" || scr == "settings") return;
+  if (scr == "desk") {
+    if (!$("#dk-cards")) $("#v").innerHTML = V.desk();
+    deskUpdate();
+    return;
+  }
+  $("#v").innerHTML = V[scr]();
+  if (scr == "overview" || scr == "analytics") drawEq();
+}
+
+function go(s) {
+  scr = s;
+  renderNav();
+  if (scr == "risk" || scr == "settings") $("#v").innerHTML = V[scr]();
+  else refresh();
+  scrollTo(0, 0);
+}
+
+/* Event Delegation */
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-a]");
+  if (!b) return;
+  const a = b.dataset.a, i = b.dataset.i;
+  if (a == "nav") go(i);
+  else if (a == "kill") {
+    A.kill = !A.kill;
+    log("a", "[RISK] Emergency paper kill switch " + (A.kill ? "ENGAGED: new entries halted" : "RELEASED"));
+    toast(A.kill ? "Kill switch engaged: paper entries blocked" : "Kill switch released");
+    scr == "risk" ? go("risk") : refresh();
+  } else if (a == "scan") ingest("MANUAL_SCAN", pick(SYMS.filter(z => A.en[z])), "H1", 1);
+  else if (a == "hook") ingest("TRADINGVIEW", $("#sy").value, "M15", 1);
+  else if (a == "dup") LAST ? ingest(LAST.src, LAST.sym, LAST.tf, 1) : toast("Trigger a webhook event first");
+  else if (a == "stale") {
+    stale.XAUUSD = !stale.XAUUSD;
+    if (!stale.XAUUSD) I.XAUUSD.lt = now();
+    log("a", "[FEED] XAUUSD feed " + (stale.XAUUSD ? "stalled (failure injection)" : "restored"));
+    toast("XAUUSD feed " + (stale.XAUUSD ? "stalled" : "restored"));
+  } else if (a == "insp") {
+    const ev = EV.find(z => z.id == i), g = SG.find(z => z.e == ev);
+    if (g) { selSig = g; selRun = g.run; go("signals"); }
+    else toast("Candidate score < 65: filtered out before AI orchestration");
+  } else if (a == "nv") {
+    A.nv = !A.nv;
+    log("a", "[PROVIDER] NVIDIA NIM " + (A.nv ? "restored" : "outage injected → OpenRouter fallback"));
+  } else if (a == "or") {
+    A.or = !A.or;
+    log("a", "[PROVIDER] OpenRouter " + (A.or ? "restored" : "outage injected"));
+  } else if (a == "sym") sym = i;
+  else if (a == "flt") flt = i;
+  else if (a == "sg") selSig = SG.find(z => z.id == i);
+  else if (a == "cp") {
+    const p = PS.find(z => z.id == i);
+    if (p) close(p, p.mark, "MANUAL");
+  } else if (a == "pscan") {
+    A.pscan = !A.pscan;
+    go("risk");
+  } else if (a == "save") toast("Configuration saved to in-memory MVP session");
+
+  if (!["nav", "kill", "pscan", "save"].includes(a)) refresh();
+});
+
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset.p) {
+    P[t.dataset.p] = +t.value;
+    toast("Server-side risk policy updated");
+  }
+  if (t.dataset.en) {
+    A.en[t.dataset.en] = t.checked;
+    toast(`${t.dataset.en} scan ${t.checked ? "enabled" : "disabled"}`);
+  }
+});
+
+addEventListener("resize", () => {
+  if (scr == "desk") drawCh();
+  if (scr == "overview" || scr == "analytics") drawEq();
+});
+
+let lf = 0;
+(function lp(ts) {
+  if (scr == "desk" && ts - lf > 60) {
+    lf = ts;
+    drawFloor();
+  }
+  requestAnimationFrame(lp);
+})(0);
+
+go("overview");
+log("g", "[SYSTEM] W.A.R.P Trading Desk v1.0 online · Paper mode · Live execution hard-disabled");
+setInterval(tick, 1000);
+setTimeout(() => ingest("TRADINGVIEW", "XAUUSD", "M15"), 1200);
+</script>
+</body>
+</html>
