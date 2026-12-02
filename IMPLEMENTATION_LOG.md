@@ -124,3 +124,26 @@ Append-only. Newest entries at the bottom. Times are WIB (UTC+7).
 - `no-sample-data.test.ts` fails the build on hardcoded sample arrays, seeded ledgers or `Math.random` in components.
 - Merged #20 (`3e97128`, Fly v11) and polish #21 (`e2a80f9`, Fly v12). Visual diff vs prototype at 1440x900 and 390x844
   saved under `/workspace/warp-ui/compare/` (box). Live: SSE `hello` + `change` events observed from production.
+
+## 2026-12-01 — PR-027 security hardening (M6)
+- Migration `0006_auth_failures`: `auth_failures` (client_key, failed_at), RLS on, no policy, no anon/authenticated
+  grants (internal only, §12). Postgres becomes the auth failure limiter's source of truth so the block survives
+  restarts and holds across machines (replaces PR-007's in-process `FailureLimiter`; `warp/api/security.py` keeps a
+  deprecation re-export to `warp/api/auth_limit.py`).
+- `warp/api/auth_limit.py`: 10 failures per 60 s → 429 (the crossing attempt itself is refused, fail-closed); pruning
+  covers the whole window; if the limiter store is unreachable the admin routes fail closed with 503 instead of
+  granting unauthenticated availability.
+- Token rotation: `ADMIN_API_TOKEN_PREVIOUS` keeps the old token valid (reported as `admin:rotated`) so the Fly secret
+  can be rotated with zero downtime; unset it afterwards. Both tokens must be ≥ 32 chars.
+- Audit redaction: `audit_log.details.client` stores only `ip:<sha256(salt+ip)[:12]>`; no raw client IPs anywhere.
+- Hardened api headers: CSP (`default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`), HSTS, Permissions-Policy.
+- Schema tests updated for the exact-table set (`auth_failures` added) and a new guard: internal tables must have no
+  policies and no anon/authenticated grants.
+- Review found and fixed a critical bug in the branch's first version: the limiter raised `HTTPException(429)` inside
+  `pool.connection()`, so psycopg rolled the transaction back and the failure rows/AUTH_BLOCK audit never persisted —
+  the block did not survive the request. All limiter writes now commit, then the error is raised after the block exits.
+  Regression tests: `test_block_persists_after_429`, `test_blocked_client_does_not_spam_desk_refresh` (blocked retries
+  write nothing — `audit_log` is append-only with desk-notify triggers).
+- ADR-010 recorded in PROJECT_STATE. PR opened as #23; local `make check` results to be pasted into the PR body before
+  merge. Deployment after merge: apply migration 0006 (release command), verify schema version 6, set
+  `ADMIN_API_TOKEN_PREVIOUS` during rotation, then unset.

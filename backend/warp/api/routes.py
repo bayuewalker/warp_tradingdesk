@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from warp import __version__
 from warp.api import desk
-from warp.api.security import AdminDep, client_key
+from warp.api.auth_limit import AdminDep, client_key
 from warp.api.stream import ChangeHub, event_stream
 from warp.queue import postgres as queue
 
@@ -147,7 +147,7 @@ def admin_scan(request: Request, _: AdminDep) -> dict[str, Any]:
         queued = queue.enqueue(conn, periodic_job(JobType.SCREEN_UNIVERSE, key, now, 3))
         conn.execute(
             "insert into public.audit_log (actor, action, target, details) values ('admin-api', 'MANUAL_SCAN', %s, %s)",
-            (key, Jsonb({"queued": queued, "client": client_key(request)})),
+            (key, Jsonb({"queued": queued, "client": _redact_ip(client_key(request))})),
         )
     return {"queued": queued, "idempotency_key": key}
 
@@ -207,11 +207,22 @@ def set_kill_switch(request: Request, body: KillSwitchRequest, _: AdminDep) -> d
                 "KILL_SWITCH_ENABLED" if body.enabled else "KILL_SWITCH_DISABLED",
                 "PUBLICATION_KILL_SWITCH",
                 Jsonb(
-                    {"reason": body.reason, "previous": bool(prev[0]) if prev else None, "client": client_key(request)}
+                    {
+                        "reason": body.reason,
+                        "previous": bool(prev[0]) if prev else None,
+                        "client": _redact_ip(client_key(request)),
+                    }
                 ),
             ),
         )
     return _kill_switch(_pool(request))
+
+
+def _redact_ip(value: str) -> str:
+    """Audit log holds no raw IPs (§12): keep a non-reversible prefix for correlation."""
+    import hashlib
+
+    return "ip:" + hashlib.sha256(("warp-audit-salt:" + value).encode()).hexdigest()[:12]
 
 
 @router.get("/admin/audit")

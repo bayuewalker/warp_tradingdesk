@@ -63,6 +63,8 @@ class Settings(BaseSettings):
 
     # Bearer token for /api/v1/admin/* (§12 least privilege). Admin routes are disabled (503) while unset.
     ADMIN_API_TOKEN: SecretStr | None = None
+    # PR-027 rotation: while set, the previous admin token is still accepted (no-downtime rotation).
+    ADMIN_API_TOKEN_PREVIOUS: SecretStr | None = None
 
     # Non-secret: directory holding the built dashboard shell, served by the api when present.
     FRONTEND_DIST_DIR: str | None = None
@@ -73,11 +75,11 @@ class Settings(BaseSettings):
         ids = (self.NVIDIA_MODEL_DEFAULT, self.OPENROUTER_MODEL_DEFAULT)
         return all(i is not None and i.strip() != "" and not i.startswith(PLACEHOLDER_PREFIX) for i in ids)
 
-    @field_validator("ADMIN_API_TOKEN")
+    @field_validator("ADMIN_API_TOKEN", "ADMIN_API_TOKEN_PREVIOUS")
     @classmethod
     def _admin_token_strength(cls, value: SecretStr | None) -> SecretStr | None:
         if value is not None and len(value.get_secret_value()) < ADMIN_TOKEN_MIN_LEN:
-            raise ValueError(f"ADMIN_API_TOKEN must be at least {ADMIN_TOKEN_MIN_LEN} characters")
+            raise ValueError(f"admin tokens must be at least {ADMIN_TOKEN_MIN_LEN} characters")
         return value
 
     @property
